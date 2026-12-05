@@ -13,62 +13,6 @@
     var btnCopyAll = document.getElementById('lc-copy-all');
     var btnDownload = document.getElementById('lc-download');
 
-    // --- Tracker definitions by category ---
-    var TRACKERS = {
-        utm: [/^utm_[a-z_]+$/i],
-        social: [
-            /^fbclid$/i, /^fb_action_ids$/i, /^fb_comment_id$/i, /^fb_source$/i,
-            /^gclid$/i, /^gclsrc$/i, /^dclid$/i, /^gbraid$/i, /^wbraid$/i,
-            /^msclkid$/i, /^twclid$/i, /^tw_click_id$/i,
-            /^igsh$/i, /^igshid$/i,
-            /^ttclid$/i, /^tt_medium$/i, /^tt_content$/i,
-            /^mc_cid$/i, /^mc_eid$/i,
-            /^_hsenc$/i, /^_hsmi$/i, /^hsCtaTracking$/i,
-            /^epik$/i, /^yclid$/i
-        ],
-        tiktok: [
-            /^is_from_webapp$/i, /^sender_device$/i, /^sender_web_id$/i, /^web_id$/i,
-            /^is_copy_url$/i, /^browser$/i, /^aid$/i, /^app_language$/i, /^lang$/i,
-            /^u_code$/i, /^ugbiz_name$/i, /^sec_uid$/i, /^sec_user_id$/i,
-            /^share_app_id$/i, /^sharer_language$/i, /^source$/i, /^checksum$/i,
-            /^sec_uid$/i, /^share_author_id$/i, /^social_sharing$/i,
-            /^_r$/i, /^_d$/i, /^_t$/i, /^timestamp$/i,
-            /^from_webapp$/i, /^sender_type$/i, /^enter_from$/i,
-            /^previous_page$/i, /^from_page$/i
-        ],
-        youtube: [
-            /^si$/i, /^feature$/i, /^pp$/i, /^ebc$/i, /^embeds_referring_euri$/i,
-            /^embeds_referring_origin$/i, /^source_ve_path$/i
-        ],
-        amazon: [
-            /^tag$/i, /^ref$/i, /^pf_rd_r$/i, /^pf_rd_p$/i, /^pf_rd_s$/i, /^pf_rd_t$/i, /^pf_rd_m$/i, /^pf_rd_i$/i,
-            /^pd_rd_r$/i, /^pd_rd_w$/i, /^pd_rd_wg$/i, /^pd_rd_i$/i,
-            /^psc$/i, /^smid$/i, /^ie$/i, /^qid$/i, /^sr$/i, /^keywords$/i, /^sprefix$/i, /^crid$/i,
-            /^linkCode$/i, /^linkId$/i, /^camp$/i, /^creative$/i, /^contentId$/i,
-            /^dchild$/i, /^ts_id$/i, /^__mk_.*$/i, /^ref_.*$/i
-        ],
-        other: [
-            /^srsltid$/i, /^zanpid$/i, /^mkclid$/i, /^mkeid$/i, /^pvid$/i,
-            /^sc_cid$/i, /^vero_conv$/i, /^vero_id$/i, /^rb_clickid$/i,
-            /^oly_anon_id$/i, /^oly_enc_id$/i, /^el$/i, /^epi$/i,
-            /^_openstat$/i, /^wickedid$/i, /^ap_id$/i, /^spm$/i,
-            /^ScCid$/i, /^at_medium$/i, /^at_campaign$/i
-        ]
-    };
-
-    function isTrackingParam(name, opts) {
-        var lname = name.toLowerCase();
-        // check each enabled category
-        for (var cat in TRACKERS) {
-            if (!opts[cat]) continue;
-            var list = TRACKERS[cat];
-            for (var i = 0; i < list.length; i++) {
-                if (list[i].test(lname)) return true;
-            }
-        }
-        return false;
-    }
-
     function getOpts() {
         var opts = {};
         document.querySelectorAll('.lc-opt input[data-opt]').forEach(function (cb) {
@@ -78,97 +22,37 @@
     }
 
     function normalizeUrl(raw) {
-        raw = raw.trim();
-        if (!raw) return null;
-        // Extract URL from text - handle markdown [label](url) or plain
-        var m = raw.match(/https?:\/\/[^\s<>\[\]"]+/i);
-        if (m) raw = m[0];
-        // Add protocol if missing (e.g. www.tiktok.com/...)
-        if (!/^https?:\/\//i.test(raw) && /^([a-z0-9-]+\.)+[a-z]{2,}\//i.test(raw)) {
-            raw = 'https://' + raw;
-        }
-        // Handle bare domain without path? Still try
-        if (!/^https?:\/\//i.test(raw)) {
-            // invalid
-            return null;
-        }
-        // Trim trailing punctuation
-        raw = raw.replace(/[.,;!?]+$/, '');
-        raw = raw.replace(/[)\]]+$/, '');
-        return raw;
+        var url = raw.trim();
+        var markdown = /^\[[^\]]*\]\((.*)\)$/.exec(url);
+        if (markdown) url = markdown[1];
+        if (/^https?:\/\//i.test(url)) return url;
+        if (/^(?:[^.\s/:]+\.)+[^.\s/:]+(?:[/:?#]|$)/u.test(url)) return 'https://' + url;
+        return null;
     }
 
     function cleanSingleUrl(raw, opts) {
-        var normalized = normalizeUrl(raw);
-        if (!normalized) return { original: raw, cleaned: raw, removed: [], error: 'Invalid URL' };
-        var url;
         try {
-            url = new URL(normalized);
-        } catch (e) {
-            return { original: raw, cleaned: raw, removed: [], error: 'Invalid URL' };
+            var normalized = normalizeUrl(raw);
+            var result = DiscToolsLinkCleaner.cleanLink(normalized, opts, { recursive: opts.recursive });
+            return { original: raw, cleaned: result.url, removed: result.removed,
+                candidates: result.candidate_details, stats: result.stats, error: null };
+        } catch {
+            return { original: raw, cleaned: raw, removed: [], candidates: [], stats: { total: 0, categories: {}, occurrences: 0 }, error: 'Invalid URL' };
         }
-        var removed = [];
-        var kept = [];
-        // Collect params to inspect - need to handle duplicate keys
-        var params = Array.from(url.searchParams.entries());
-        // Build new searchParams from scratch
-        url.search = '';
-        params.forEach(function (kv) {
-            var k = kv[0], v = kv[1];
-            if (isTrackingParam(k, opts)) {
-                removed.push(k + (v ? '=' + v : ''));
-            } else {
-                kept.push(k);
-                url.searchParams.append(k, v);
-            }
-        });
-        // Also handle hash fragment tracking? Sometimes # with utm? Keep hash but clean if it contains tracking
-        // For now keep hash as is, but could clean hash query-like part
-        // TikTok: if domain is tiktok and no kept params, ensure we strip empty ?
-        var cleaned = url.toString();
-        // Remove trailing ? if empty
-        if (cleaned.endsWith('?')) cleaned = cleaned.slice(0, -1);
-        // Remove trailing ?# edge
-        // Also, for tiktok short links vm.tiktok.com, keep as is but cleaned
-        // For Amazon, if path is /dp/ASIN, we could canonicalize? Keep simple
-        return { original: raw, cleaned: cleaned, removed: removed, error: null, kept: kept };
     }
 
     function extractUrls(text) {
-        // Split by whitespace, newline, comma, semicolon
-        var parts = text.split(/[\n\r]+/);
         var urls = [];
-        parts.forEach(function (line) {
+        text.split(/[\r\n]+/).forEach(function (line) {
             line = line.trim();
             if (!line) return;
-            // If line contains multiple URLs separated by spaces/commas
-            var tokens = line.split(/[\s,;|]+/);
-            tokens.forEach(function (tok) {
-                tok = tok.trim();
-                if (!tok) return;
-                // Filter to look like URL
-                if (/https?:\/\//i.test(tok) || /^([a-z0-9-]+\.)+[a-z]{2,}(\/|$)/i.test(tok)) {
-                    var n = normalizeUrl(tok);
-                    if (n) urls.push(tok);
-                    else if (tok) urls.push(tok);
-                } else if (tok.length > 5) {
-                    // Maybe plain text with URL inside?
-                    var m = tok.match(/https?:\/\/[^\s]+/i);
-                    if (m) urls.push(m[0]);
-                }
-            });
-            // Fallback: if line is single line with spaces but we already split, handle line with no split?
-            if (tokens.length === 0 && line) {
-                var m2 = line.match(/https?:\/\/[^\s]+/gi);
-                if (m2) m2.forEach(function (u) { urls.push(u); });
+            if (/^\[[^\]]*\]\(.*\)$/.test(line)) {
+                urls.push(line);
+                return;
             }
+            var tokens = line.split(/\s+|[,;|](?=https?:\/\/)/i);
+            tokens.filter(normalizeUrl).forEach(function (token) { urls.push(token); });
         });
-        // If input is single URL with no newline but we missed, fallback to whole text as one
-        if (urls.length === 0 && text.trim()) {
-            var cand = normalizeUrl(text.trim());
-            if (cand) urls.push(text.trim());
-        }
-        // Deduplicate preserving order? Keep all
         return urls;
     }
 
@@ -179,14 +63,20 @@
         list.forEach(function (res, idx) {
             var changed = res.cleaned !== res.original && !res.error;
             if (changed) changedCount++;
-            totalRemoved += res.removed.length;
+            totalRemoved += res.stats.occurrences;
             var wrap = document.createElement('div');
             wrap.className = 'lc-result';
             var head = '<div class="lc-result-head"><span class="lc-index">' + (idx + 1) + '</span><span>' + (res.error ? 'Invalid' : (changed ? 'Cleaned' : 'Already clean')) + '</span>' +
-                (changed ? '<span class="lc-saved">-' + res.removed.length + ' param' + (res.removed.length !== 1 ? 's' : '') + '</span>' : '<span class="lc-saved lc-nochange">no change</span>') + '</div>';
+                (changed ? '<span class="lc-saved">-' + res.stats.occurrences + ' param' + (res.stats.occurrences !== 1 ? 's' : '') + '</span>' : '<span class="lc-saved lc-nochange">no change</span>') + '</div>';
             var origRow = '<div class="lc-url-row"><span class="lc-url-label">Original</span><div class="lc-url">' + esc(res.original) + '</div></div>';
             var cleanRow = '<div class="lc-url-row"><span class="lc-url-label">Cleaned ' + (res.error ? '' : '<span style="opacity:0.6;font-weight:400">· copy-ready</span>') + '</span><div class="lc-url cleaned" ' + (res.error ? '' : 'id="lc-cleaned-' + idx + '"') + '>' + esc(res.cleaned) + '</div>' +
                 (res.removed.length ? '<div class="lc-url-removed"><i class="fa-solid fa-broom"></i> Removed: ' + res.removed.map(function (r) { return '<code>' + esc(r) + '</code>'; }).join(' ') + '</div>' : '') +
+                (res.stats.total ? '<div class="lc-url-removed">Unique keys by category: ' + Object.entries(res.stats.categories).map(function (entry) {
+                    return esc(entry[0] + ' (' + entry[1] + ')');
+                }).join(', ') + '</div>' : '') +
+                (res.candidates.length ? '<div class="lc-url-removed">Possible trackers kept: ' + res.candidates.map(function (candidate) {
+                    return '<code>' + esc(candidate.name) + '</code> (' + esc(candidate.category) + ')';
+                }).join(' ') + '</div>' : '') +
                 (res.error ? '<div class="lc-url-removed" style="color:#ff5a5a"><i class="fa-solid fa-circle-exclamation"></i> ' + esc(res.error) + '</div>' : '') +
                 '</div>';
             var actions = res.error ? '' : '<div class="lc-result-actions">' +

@@ -98,37 +98,14 @@ router.get('/users/:id', async (req, res) => {
     }
 
     try {
-        // NOTE: users/{id}/profile (which would return the full badge list incl. Nitro
-        // tenure, boost, quest badges) is rejected for bot tokens ("Bots cannot use this
-        // endpoint"). public_flags + clan from the base endpoint is all that's available
-        // for anonymous lookups. Only when a logged-in user looks up their own ID can we
-        // fetch the full badge list via their OAuth user token.
+        // NOTE: users/{id}/profile (full badge list incl. Nitro tenure, boost, quests,
+        // gifting, etc.) is rejected for bot tokens ("Bots cannot use this endpoint")
+        // and for OAuth2 user tokens (401 Unauthorized, tested for self and other users
+        // on API v6-v10 with a freshly refreshed token). It only accepts user account
+        // tokens, which this app does not use. public_flags from the base endpoint is
+        // therefore all that's available here.
         const user = await discordFetch(`https://discord.com/api/v10/users/${userId}`, BOT_TOKEN, 'Bot ');
         const data = Object.assign({}, user);
-
-        const at = req.cookies.discord_at;
-        if (at) {
-            try {
-                const sessToken = req.cookies.token;
-                if (sessToken) {
-                    const decoded = jwt.verify(sessToken, JWT_SECRET, { algorithms: ['HS256'] });
-                    if (decoded.id === userId) {
-                        const profile = await discordFetch(
-                            `https://discord.com/api/v10/users/${userId}/profile`, at, 'Bearer '
-                        );
-                        if (Array.isArray(profile.badges)) {
-                            data.badges = profile.badges.map(b => ({
-                                id: b.id || null,
-                                description: b.description || null,
-                                icon: b.icon || null
-                            }));
-                        }
-                    }
-                }
-            } catch (_) {
-                // profile endpoint rejects OAuth tokens with 401 — fall back to public flags
-            }
-        }
 
         // Server Booster badge: premium_since from guild member data (bot can see this
         // for members of its own guild). This is the only non-flag badge reachable

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0a0d13">
+    <meta name="description" content="Make a one-time contribution to support the ongoing development of Disc-Tools.">
+    <title>Support Disc-Tools</title>
+    <link rel="icon" type="image/svg+xml" href="/static/assets/img/logo.svg?v=20261116-live1">
+    <link rel="preload" href="/static/fonts/SpaceGrotesk/SpaceGrotesk.woff2?v=1" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/static/fonts/Onest/Onest.woff2?v=1" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/static/css/site.css?v=20261125-donate-1">
+    <link rel="stylesheet" href="/static/css/donate.css?v=20261125-2">
+    <script src="/static/js/auth-status.js?v=20261116-live1" defer></script>
+    <script src="/static/js/header.js?v=20261116-live1" defer></script>
+    <script src="/static/js/donation-checkout.js?v=20261125-3" defer></script>
+    <link rel="canonical" href="https://disc-tools.de/donate/">
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="header-background" aria-hidden="true"></div>
+        <nav class="nav" aria-label="Main navigation">
+            <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="32" height="32" alt="">Disc-Tools</a>
+            <div class="nav-links">
+                <a href="/tools/">Tools</a>
+                <a href="/learn/">Learn</a>
+                <a href="/team/">Team</a>
+                <a href="/partners/">Partners</a>
+                <a href="/donate/" aria-current="page">Donate</a>
+                <a href="https://dash.disc-tools.de/premium">Premium</a>
+            </div>
+            <div class="account-control">
+                <a id="account-link" class="button button-outline login" href="https://disc-tools.de/api/auth/login?redirect=/donate/">Log in</a>
+                <details id="account-menu" class="account-menu" hidden>
+                    <summary id="account-trigger" class="button account-profile"></summary>
+                    <div class="account-dropdown">
+                        <a href="/profile/">Profile</a>
+                        <a href="https://developers.disc-tools.de/">Developers</a>
+                        <a href="https://dash.disc-tools.de/">Dashboard</a>
+                        <a href="https://hosting.disc-tools.de/">Hosting</a>
+                        <a href="https://disc-tools.de/api/auth/logout">Logout</a>
+                    </div>
+                </details>
+            </div>
+        </nav>
+    </header>
+    <main class="donate-main" id="main">
+        <header class="donate-intro">
+            <h1>Support Disc-Tools</h1>
+            <p>Your one-time contribution helps us maintain and improve our free tools and services. Choose a suggested amount or enter your own.</p>
+        </header>
+        <section class="donation-card" aria-label="Make a contribution">
+            <form class="donation-form" id="donation-form">
+                <fieldset>
+                    <legend>Suggested amounts</legend>
+                    <div class="donation-amounts">
+                        <button class="donation-amount" type="button" data-amount-cents="300" aria-pressed="false">€3</button>
+                        <button class="donation-amount" type="button" data-amount-cents="500" aria-pressed="true">€5</button>
+                        <button class="donation-amount" type="button" data-amount-cents="1000" aria-pressed="false">€10</button>
+                        <button class="donation-amount" type="button" data-amount-cents="2000" aria-pressed="false">€20</button>
+                    </div>
+                </fieldset>
+                <div>
+                    <label for="donation-amount">Or enter a custom amount (€)</label>
+                    <div class="donation-custom-amount"><span aria-hidden="true">€</span><input id="donation-amount" name="amount" type="number" min="1.00" max="500.00" step="0.01" value="5.00" inputmode="decimal" required aria-describedby="donation-help"></div>
+                </div>
+                <div>
+                    <label for="donation-message">Optional message</label>
+                    <textarea class="donation-message" id="donation-message" name="message" maxlength="280" placeholder="Add a short message for the thank-you post"></textarea>
+                </div>
+                <p class="donation-help" id="donation-help">One-time payment only (€1.00–€500.00); no subscription or Premium access. Your optional message will appear publicly in the thank-you post. Links, mentions and insults are not allowed.</p>
+                <button class="button button-primary donation-submit" id="donation-submit" type="submit">Continue to secure Stripe checkout</button>
+                <p class="donation-status" id="donation-status" role="status" hidden></p>
+            </form>
+        </section>
+        <p class="donate-premium-link">Looking for Premium? <a href="https://dash.disc-tools.de/premium">Compare plans</a>.</p>
+    </main>
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand"><a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="28" height="28" alt="">Disc-Tools</a><p>Not affiliated with Discord Inc.</p></div>
+            <nav class="footer-column" aria-label="Explore"><h2>Explore</h2><a href="/tools/">Tool directory</a><a href="/learn/">Discord guides</a><a href="/about/">About Disc-Tools</a><a href="/donate/">Support Disc-Tools</a><a href="https://dash.disc-tools.de/">Dashboard</a></nav>
+            <nav class="footer-column" aria-label="Legal"><h2><a href="/legal/">Legal</a></h2><a href="/legal/privacy-policy/">Privacy Policy</a><a href="/legal/terms-of-service/">Terms of Service</a><a href="/legal/imprint/">Imprint</a></nav>
+        </div>
+    </footer>
+</body>
+</html>

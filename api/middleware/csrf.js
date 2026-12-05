@@ -1,4 +1,4 @@
-const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 'https://www.disc-tools.de', 'https://api.disc-tools.de', 'https://dash.disc-tools.de', 'https://partner.disc-tools.de'];
+const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 'https://www.disc-tools.de', 'https://dash.disc-tools.de', 'https://partner.disc-tools.de'];
 
 function csrfMiddleware(req, res, next) {
     // Only check for state-changing methods on admin routes

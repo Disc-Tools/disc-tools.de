@@ -51,10 +51,6 @@ app.use(rateLimitMiddleware);
 const corsMiddleware = require('./middleware/cors');
 app.use(corsMiddleware);
 
-// CSRF protection for admin POST (Origin check)
-const csrfMiddleware = require('./middleware/csrf');
-app.use(csrfMiddleware);
-
 // VPN check (server-side enforcement)
 const vpnMiddleware = require('./middleware/vpnCheck');
 app.use('/api', vpnMiddleware);
@@ -73,6 +69,8 @@ const tiktokRoutes = require('./routes/tiktok');
 const linktreeRoutes = require('./routes/linktree');
 const snooperRoutes = require('./routes/snooper');
 const sessionsRoutes = require('./routes/sessions');
+const webhookManagerRoutes = require('./routes/webhookManager');
+const userSafetyRoutes = require('./routes/userSafety');
 
 // Register routes
 app.use('/', tiktokRoutes);
@@ -88,6 +86,8 @@ app.use('/api', gifsRoutes);
 app.use('/api', linktreeRoutes);
 app.use('/', snooperRoutes);
 app.use('/api', sessionsRoutes);
+app.use('/api/webhook-manager', webhookManagerRoutes);
+app.use('/api', userSafetyRoutes);
 
 function getClientIp(req) {
     let ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
@@ -716,12 +716,12 @@ setInterval(async () => {
 
         let diskPercent = 0;
         try {
-            const stats = await fs.promises.statfs('/');
-            diskPercent = Math.round((1 - stats.bfree / stats.blocks) * 100);
+            const { execSync } = require('child_process');
+            const df = execSync("df -h / | tail -1").toString().trim().split(/\s+/);
+            diskPercent = parseInt(df[4].replace('%', '')) || 0;
         } catch (e) {}
 
-        const cpus = os.cpus().length || 4;
-        const cpu = Math.round((os.loadavg()[0] / cpus) * 100);
+        const cpu = parseFloat(os.loadavg()[0].toFixed(2)) * 25;
         const ram = Math.round((usedMem / totalMem) * 100);
 
         await db.query(
@@ -960,7 +960,36 @@ app.get('/api/user-lookup/:id', async (req, res) => {
             guildMember = null;
         }
 
-        res.json({ ...discordUser, _guildMember: guildMember });
+        let safety = { marked: false, flags: [] };
+        try {
+            const safetyResult = await db.query(`
+                SELECT category, created_at
+                FROM user_safety_flags
+                WHERE target_user_id = $1 AND resolved_at IS NULL
+                ORDER BY created_at DESC
+            `, [userId]);
+            const labels = {
+                swatting: 'Swatter',
+                doxxing: 'Doxxer',
+                ddos: 'DDoSer',
+                sexual_offenses: 'Sexual Offender',
+                harassment: 'Harassment',
+                scam: 'Scammer',
+                other: 'Safety Risk'
+            };
+            safety = {
+                marked: safetyResult.rows.length > 0,
+                flags: safetyResult.rows.map(row => ({
+                    category: row.category,
+                    label: labels[row.category] || labels.other,
+                    createdAt: row.created_at
+                }))
+            };
+        } catch (error) {
+            console.error('[USER-LOOKUP] Safety lookup failed:', error.message);
+        }
+
+        res.json({ ...discordUser, _guildMember: guildMember, _safety: safety });
     } catch (err) {
         console.error('[USER-LOOKUP] Error:', err.message);
         res.status(500).json({ error: 'Internal Server Error' });
@@ -2286,17 +2315,14 @@ app.use((err, req, res, next) => {    if (err.message === 'Not allowed by CORS')
     res.status(500).json({ error: 'Internal Server Error' });
 });
 
-process.on('uncaughtException', async (err) => {
+process.on('uncaughtException', (err) => {
     console.error('[UNCAUGHT]', err);
     logError('Uncaught Exception', { error: err.message, stack: err.stack });
-    try { await db.end(); } catch {}
-    try { process.exit(1); } catch { process.exit(1); }
 });
 
-process.on('unhandledRejection', async (reason) => {
+process.on('unhandledRejection', (reason) => {
     console.error('[UNHANDLED REJECTION]', reason);
-    logError('Unhandled Rejection', { error: typeof reason === 'object' ? (reason && reason.message) : String(reason) });
-    // Graceful: log and continue, but ensure DB is still healthy
+    logError('Unhandled Rejection', { error: typeof reason === 'object' ? reason.message : String(reason) });
 });
 
 const PORT = process.env.PORT || 3000;

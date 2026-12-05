@@ -239,6 +239,19 @@
     function renderResult(u) {
         var avatar = avatarURL(u.id, u.avatar, 256);
         var banner = bannerURL(u.id, u.banner);
+        var safetyHTML = '';
+        if (u._safety && u._safety.marked) {
+            safetyHTML =
+                '<div class="result-safety" role="note">' +
+                    '<h3><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Disc-Tools safety marks</h3>' +
+                    '<div class="result-safety-list">' +
+                    u._safety.flags.map(function (flag) {
+                        return '<span class="result-safety-mark">' + esc(flag.label) + '</span>';
+                    }).join('') +
+                    '</div>' +
+                    '<p>Based on Disc-Tools team moderation records. Private notes and evidence are not public.</p>' +
+                '</div>';
+        }
         var accent = intToHex(u.accent_color) || u.banner_color || null;
         var created = snowflakeDate(u.id);
         var decoration = u.avatar_decoration_data && u.avatar_decoration_data.asset
@@ -424,6 +437,7 @@
                 '<section class="result-details" aria-labelledby="lookup-details-title">' +
                     '<h2 id="lookup-details-title">Discord account</h2>' +
                     '<div class="result-info-grid">' + infoItems + '</div>' +
+                    safetyHTML +
 
                     '<div class="result-links">' +
                         '<h3 class="result-links-title">Quick links &amp; copy</h3>' +

@@ -12,6 +12,24 @@
 }
 
 .lookup-layout > .site-footer { margin-top: auto; }
+.result-safety {
+    margin-top: 20px;
+    padding: 14px;
+    border: 1px solid rgba(237, 66, 69, 0.45);
+    border-radius: 8px;
+    background: rgba(237, 66, 69, 0.08);
+}
+.result-safety h3 { margin: 0 0 10px; color: #ed4245; font-size: 16px; }
+.result-safety-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.result-safety-mark {
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: #ed4245;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+}
+.result-safety p { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 
 .lookup-page {
     padding: clamp(38px, 7vw, 82px) 0 100px;

@@ -78,17 +78,26 @@
         if (u.avatar_decoration_data?.asset) factors.push({ label: 'Has an avatar decoration', points: 2 });
         if (u.display_name_styles?.font_id) factors.push({ label: 'Custom display name styling', points: 0 });
         if ((u.primary_guild || u.clan)?.tag) factors.push({ label: 'Has a clan tag', points: 2 });
+        if (u._safety && u._safety.marked && Array.isArray(u._safety.flags)) {
+            var seenSafetyCategories = {};
+            u._safety.flags.forEach(function (flag) {
+                if (!flag || !flag.category || seenSafetyCategories[flag.category]) return;
+                seenSafetyCategories[flag.category] = true;
+                factors.push({ label: flag.label || 'Safety mark', points: -10 });
+            });
+        }
 
-        return { score: factors.reduce(function (sum, factor) { return sum + factor.points; }, 90), factors: factors, days: days };
+        return { score: Math.max(0, factors.reduce(function (sum, factor) { return sum + factor.points; }, 90)), factors: factors, days: days };
     }
 
     function renderFactors(factors) {
         return factors.map(function (factor) {
             var positive = factor.points > 0;
-            return '<li class="alt-factor ' + (positive ? 'alt-factor-good' : 'alt-factor-neutral') + '">' +
-                '<i class="fa-solid ' + (positive ? 'fa-circle-plus' : 'fa-circle') + '" aria-hidden="true"></i>' +
+            var negative = factor.points < 0;
+            return '<li class="alt-factor ' + (positive ? 'alt-factor-good' : (negative ? 'alt-factor-bad' : 'alt-factor-neutral')) + '">' +
+                '<i class="fa-solid ' + (positive ? 'fa-circle-plus' : (negative ? 'fa-circle-minus' : 'fa-circle')) + '" aria-hidden="true"></i>' +
                 '<span class="alt-factor-label">' + esc(factor.label) + '</span>' +
-                '<span class="alt-factor-points">' + (positive ? '+' + factor.points : '0') + '</span></li>';
+                '<span class="alt-factor-points">' + (positive ? '+' + factor.points : (negative ? factor.points : '0')) + '</span></li>';
         }).join('');
     }
 
@@ -97,6 +106,18 @@
         if (value >= 60) return '#f0b232';
         if (value >= 40) return '#f07c22';
         return '#ed4245';
+    }
+
+    function renderSafetyFlags(safety) {
+        if (!safety || !safety.marked || !Array.isArray(safety.flags) || safety.flags.length === 0) return '';
+        var marks = safety.flags.map(function (flag) {
+            return '<span class="account-safety-mark">' + esc(flag.label) + '</span>';
+        }).join('');
+        return '<div class="account-safety" role="note">' +
+            '<h3><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Disc-Tools safety marks</h3>' +
+            '<div class="account-safety-list">' + marks + '</div>' +
+            '<p>Based on Disc-Tools team moderation records. Private notes and evidence are not public.</p>' +
+        '</div>';
     }
 
     /* ---------- Render ---------- */
@@ -175,6 +196,7 @@
                 '</div></section>' +
                 '<section class="result-details" aria-labelledby="checker-details">' +
                     '<h2 id="checker-details">Account details</h2>' +
+                    renderSafetyFlags(u._safety) +
                     '<div class="alt-section">' +
                         '<h3 class="result-links-title"><i class="fa-solid fa-scale-balanced"></i> Score factors</h3>' +
                         '<ul class="alt-factor-list">' + factorItems + '</ul>' +
@@ -280,7 +302,19 @@
                     else if (!msg || /500|failed/i.test(msg)) msg = 'Failed to fetch user.';
                     throw msg;
                 }
-                renderResult(res.body);
+                var account = res.body;
+                return fetch('/api/user-safety/' + encodeURIComponent(id), { cache: 'no-store' })
+                    .then(function (safetyResponse) {
+                        if (!safetyResponse.ok) return account;
+                        return safetyResponse.json().then(function (safety) {
+                            account._safety = safety;
+                            return account;
+                        });
+                    })
+                    .catch(function () { return account; });
+            })
+            .then(function (account) {
+                if (account) renderResult(account);
             })
             .catch(function (err) {
                 resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');

@@ -44,3 +44,34 @@
 .team-name { font-size: 18px; }
 .team-handle { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
 .team-name, .team-handle { overflow-wrap: anywhere; }
+.team-safety-panel {
+    margin: 28px 0;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+}
+.team-safety-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+.team-safety-form label { display: grid; gap: 7px; color: var(--muted); }
+.team-safety-form input,
+.team-safety-form select,
+.team-safety-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    padding: 10px 12px;
+    font: inherit;
+}
+.team-safety-form textarea { resize: vertical; }
+.team-safety-form button { justify-self: start; }
+#team-safety-status { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 720px) {
+    .team-safety-form { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,89 @@
+/* Disc-Tools AdSense Styling – Optimized, Zero CLS, Discord-Dark Aesthetic */
+.ad-slot {
+    margin: 2.25rem auto;
+    max-width: 1100px;
+    padding: 0 1rem;
+    text-align: center;
+    min-height: 90px; /* Reserves space to eliminate Cumulative Layout Shift (CLS) */
+    position: relative;
+    box-sizing: border-box;
+}
+
+.ad-slot--in-content {
+    margin: 2.5rem auto 2rem;
+}
+
+.ad-slot--footer {
+    margin: 1.5rem auto 2.5rem;
+}
+
+.ad-label {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted, #9aa5bc);
+    margin-bottom: 0.45rem;
+    user-select: none;
+}
+
+.ad-slot ins.adsbygoogle {
+    display: block !important;
+    min-height: 90px;
+    background: rgba(255, 255, 255, 0.015);
+    border: 1px dashed rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Remove border and background once Google renders the ad */
+.ad-slot ins.adsbygoogle[data-adsbygoogle-status="done"] {
+    background: transparent;
+    border: none;
+}
+
+/* Hide unfilled ads completely so no blank box remains */
+.ad-slot[data-ad-empty="true"],
+.ad-slot.ad-slot--unfilled,
+.ad-slot:has(ins[data-ad-status="unfilled"]) {
+    display: none !important;
+}
+
+/* ============================================================
+   Completely suppress and remove Google AdSense "Ad Intent"
+   chips, inline text buttons, anchors and annotations
+   ============================================================ */
+.google-anno-sc,
+.google-anno-sa,
+div[role="link"].google-anno-sc,
+.google-auto-placed {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    height: 0 !important;
+    width: 0 !important;
+    max-height: 0 !important;
+    max-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    position: absolute !important;
+    clip: rect(0, 0, 0, 0) !important;
+    overflow: hidden !important;
+}
+
+@media (max-width: 728px) {
+    .ad-slot {
+        min-height: 60px;
+        margin: 1.5rem auto 1.25rem;
+        padding: 0 0.75rem;
+    }
+
+    .ad-slot ins.adsbygoogle {
+        min-height: 60px;
+        border-radius: 8px;
+    }
+}

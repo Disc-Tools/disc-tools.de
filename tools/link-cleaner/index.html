@@ -12,7 +12,8 @@
     <script src="/static/js/header.js?v=20261116-live1" defer></script>
     <script src="/static/js/consent-ui.js?v=20261116-live1" defer></script>
     <link rel="stylesheet" href="/static/css/link-cleaner.css?v=20261116-live1">
-    <script src="/static/js/tools/link-cleaner.js?v=20261116-live1" defer></script>
+    <script src="/static/js/tools/link-cleaner-core.js?v=5" defer></script>
+    <script src="/static/js/tools/link-cleaner.js?v=20261118-cleaner3" defer></script>
     <link rel="canonical" href="https://disc-tools.de/tools/link-cleaner/">
 </head>
 <body>
@@ -80,11 +81,12 @@
                 </div>
                 <div class="lc-options">
                     <label class="lc-opt"><input type="checkbox" data-opt="utm" checked> <span><strong>UTM</strong> <small>utm_*</small></span></label>
-                    <label class="lc-opt"><input type="checkbox" data-opt="social" checked> <span><strong>Click IDs</strong> <small>fbclid, gclid, ttclid, twclid, msclkid, igsh</small></span></label>
+                    <label class="lc-opt"><input type="checkbox" data-opt="social" checked> <span><strong>Ads and social</strong> <small>fbclid, gclid, ttclid, twclid, msclkid, igsh</small></span></label>
                     <label class="lc-opt"><input type="checkbox" data-opt="tiktok" checked> <span><strong>TikTok</strong> <small>is_from_webapp, sender_device, web_id, is_copy_url</small></span></label>
-                    <label class="lc-opt"><input type="checkbox" data-opt="youtube" checked> <span><strong>YouTube</strong> <small>si, feature, pp, ehs</small></span></label>
+                    <label class="lc-opt"><input type="checkbox" data-opt="youtube" checked> <span><strong>YouTube</strong> <small>si, feature, pp</small></span></label>
                     <label class="lc-opt"><input type="checkbox" data-opt="amazon" checked> <span><strong>Amazon</strong> <small>tag, ref, pf_rd_*, pd_rd_*</small></span></label>
-                    <label class="lc-opt"><input type="checkbox" data-opt="other" checked> <span><strong>Other</strong> <small>srsltid, zanpid, yclid, mkclid & 20+</small></span></label>
+                    <label class="lc-opt"><input type="checkbox" data-opt="other" checked> <span><strong>Other</strong> <small>Email, affiliate and analytics</small></span></label>
+                    <label class="lc-opt"><input type="checkbox" data-opt="recursive" checked> <span><strong>Clean nested URLs</strong> <small>Redirect destinations</small></span></label>
                 </div>
                 <div class="lc-examples">
                     Try:
@@ -121,7 +123,7 @@
                     <code>utm_source</code> <code>utm_medium</code> <code>utm_campaign</code> <code>utm_term</code> <code>utm_content</code> <code>utm_id</code> …
                 </div>
                 <div class="lc-info-col">
-                    <h3>Click IDs</h3>
+                    <h3>Ads and social</h3>
                     <code>fbclid</code> <code>gclid/gclsrc</code> <code>dclid</code> <code>twclid</code> <code>ttclid</code> <code>msclkid</code> <code>igsh/id</code> <code>wbraid/gbraid</code>
                 </div>
                 <div class="lc-info-col">
