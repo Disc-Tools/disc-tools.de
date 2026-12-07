@@ -242,7 +242,8 @@ router.post('/auth/connections/:provider/unlink', requireAuth, async (req, res) 
 router.get('/team/profiles/:username/connections', async (req, res) => {
     try {
         const profileResult = await db.query(
-            `SELECT user_id FROM profiles WHERE LOWER(username) = $1 AND activated = $2`,
+            `SELECT user_id FROM profiles
+              WHERE LOWER(username) = $1 AND activated = $2 AND visibility = 'public'`,
             [req.params.username.toLowerCase(), true]
         );
         if (profileResult.rows.length === 0) return res.json([]);
