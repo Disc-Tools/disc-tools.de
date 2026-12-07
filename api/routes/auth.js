@@ -181,6 +181,7 @@ async function handleAuthCallback(req, res, developer = false) {
             return res.redirect(DEVELOPER_ORIGIN + '/');
         }
 
+        const authTime = Math.floor(Date.now() / 1000);
         const token = jwt.sign({
             id: u.id,
             username: u.username,
@@ -194,7 +195,8 @@ async function handleAuthCallback(req, res, developer = false) {
             accent_color: u.accent_color || null,
             avatar_decoration_data: u.avatar_decoration_data || null,
             premium_type: u.premium_type ?? 0,
-            mfa_enabled: u.mfa_enabled ?? false
+            mfa_enabled: u.mfa_enabled ?? false,
+            auth_time: authTime
         }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
 
         const cookieDomain = '.disc-tools.de';
@@ -771,26 +773,62 @@ router.post('/developer-logout', async (req, res) => {
 });
 
 // --- Get Current User ---
-router.get('/me', (req, res) => {
+router.get('/me', async (req, res) => {
     const token = req.cookies.token;
+    const sessionId = req.cookies.session_id;
     if (!token) return res.json({ authenticated: false });
+    if (!sessionId) return res.status(401).json({ authenticated: false });
 
     try {
         const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+        const { rows } = await db.query(
+            `SELECT 1
+               FROM admin_sessions
+              WHERE session_id = $1
+                AND user_id = $2
+                AND revoked IS NOT TRUE
+                AND created_at > NOW() - INTERVAL '7 days'`,
+            [sessionId, decoded.id]
+        );
+        if (rows.length === 0) {
+            return res.status(401).json({ authenticated: false });
+        }
         const { accessToken, ...safeUser } = decoded;
         res.json({ authenticated: true, user: safeUser });
     } catch (err) {
-        res.json({ authenticated: false });
+        res.status(401).json({ authenticated: false });
     }
 });
 
 // --- Fresh user data from Discord (Nitro detection etc.) ---
 router.get('/me/refresh', async (req, res) => {
     const token = req.cookies.token;
+    const sessionId = req.cookies.session_id;
     if (!token) return res.json({ authenticated: false });
+    if (!sessionId) return res.status(401).json({ authenticated: false });
 
     try {
         const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+
+        const session = await db.query(
+            `SELECT 1
+               FROM admin_sessions
+              WHERE session_id = $1
+                AND user_id = $2
+                AND revoked IS NOT TRUE
+                AND created_at > NOW() - INTERVAL '7 days'`,
+            [sessionId, decoded.id]
+        );
+        if (session.rows.length === 0) {
+            return res.status(401).json({ authenticated: false });
+        }
+
+        const authTime = Number(decoded.auth_time || decoded.iat || 0);
+        const maxLifetime = 7 * 24 * 60 * 60;
+        if (!authTime || (Math.floor(Date.now() / 1000) - authTime) > maxLifetime) {
+            return res.status(401).json({ authenticated: false });
+        }
+
         const fresh = { ...decoded };
         const at = req.cookies.discord_at;
 
@@ -888,7 +926,7 @@ router.get('/me/refresh', async (req, res) => {
 
         // Update JWT cookie with fresh data
         const { accessToken, iat, exp, guild_role_data, profile_badges, ...safeUser } = fresh;
-        const newToken = jwt.sign(safeUser, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
+        const newToken = jwt.sign({ ...safeUser, auth_time: authTime }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
         res.cookie('token', newToken, {
             httpOnly: true,
             secure: true,
