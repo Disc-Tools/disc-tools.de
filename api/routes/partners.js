@@ -1103,54 +1103,29 @@ const LOGO_PATH_RE = /^\/uploads\/partners\/[a-z0-9-]{2,32}\/[0-9a-f]{8}-[0-9a-f
 
 const SLUG_RE = /^[a-z0-9-]{2,32}$/;
 
-function detectImageType(filePath) {
-    let fd;
-    try {
-        fd = fs.openSync(filePath, 'r');
-        const header = Buffer.alloc(12);
-        const bytesRead = fs.readSync(fd, header, 0, header.length, 0);
-        if (bytesRead >= 8 && header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-            return { mime: 'image/png', ext: '.png' };
+function detectImageType(buffer) {
+    if (!Buffer.isBuffer(buffer)) return null;
+    const header = buffer.subarray(0, 12);
+    if (header.length >= 8 && header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+        return { mime: 'image/png', ext: '.png' };
+    }
+    if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
+        return { mime: 'image/jpeg', ext: '.jpg' };
+    }
+    if (header.length >= 6) {
+        const signature = header.toString('ascii', 0, 6);
+        if (signature === 'GIF87a' || signature === 'GIF89a') {
+            return { mime: 'image/gif', ext: '.gif' };
         }
-        if (bytesRead >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
-            return { mime: 'image/jpeg', ext: '.jpg' };
-        }
-        if (bytesRead >= 6) {
-            const signature = header.toString('ascii', 0, 6);
-            if (signature === 'GIF87a' || signature === 'GIF89a') {
-                return { mime: 'image/gif', ext: '.gif' };
-            }
-        }
-        if (bytesRead >= 12 && header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP') {
-            return { mime: 'image/webp', ext: '.webp' };
-        }
-    } catch {
-        return null;
-    } finally {
-        if (fd !== undefined) fs.closeSync(fd);
+    }
+    if (header.length >= 12 && header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP') {
+        return { mime: 'image/webp', ext: '.webp' };
     }
     return null;
 }
 
 const partnerUpload = multer({
-    storage: multer.diskStorage({
-        destination: (req, file, cb) => {
-            const slug = req.params.slug;
-            if (!SLUG_RE.test(slug)) return cb(new Error('Invalid slug'));
-            const dest = path.resolve(PARTNER_UPLOADS_DIR, slug);
-            if (!dest.startsWith(path.resolve(PARTNER_UPLOADS_DIR) + path.sep) && dest !== path.resolve(PARTNER_UPLOADS_DIR)) {
-                return cb(new Error('Invalid path'));
-            }
-            fs.mkdirSync(dest, { recursive: true });
-            cb(null, dest);
-        },
-        filename: (req, file, cb) => {
-            const ext = path.extname(file.originalname).toLowerCase() || '.png';
-            const name = uuidv4() + ext;
-            req.uploadedFilename = name;
-            cb(null, name);
-        }
-    }),
+    storage: multer.memoryStorage(),
     limits: { fileSize: MAX_IMAGE_SIZE },
     fileFilter: (req, file, cb) => {
         if (!ALLOWED_MIMES.includes(file.mimetype)) {
@@ -1172,7 +1147,7 @@ async function checkPartnerAccess(req, res, next) {
         req.user = decoded;
 
         const partner = await db.query(
-            'SELECT id, user_id FROM partners WHERE slug = $1 AND status = $2',
+            'SELECT id, user_id, slug FROM partners WHERE slug = $1 AND status = $2',
             [slug, 'active']
         );
         if (partner.rows.length === 0) {
@@ -1215,24 +1190,32 @@ async function checkPartnerAccess(req, res, next) {
 }
 
 router.post('/api/admin/partner/manage/:slug/upload', checkPartnerAccess, partnerUpload.single('file'), async (req, res) => {
+    let writtenPath;
     try {
         if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
-        const detected = detectImageType(req.file.path);
+        const detected = detectImageType(req.file.buffer);
         if (!detected) {
-            try { fs.unlinkSync(req.file.path); } catch {}
             return res.status(400).json({ error: 'Invalid image content' });
         }
 
-        const safeName = `${uuidv4()}${detected.ext}`;
-        const safePath = path.join(path.dirname(req.file.path), safeName);
-        fs.renameSync(req.file.path, safePath);
-        req.file.filename = safeName;
-        req.file.path = safePath;
-        req.file.mimetype = detected.mime;
+        const partnerSlug = req.partner.slug;
+        if (!SLUG_RE.test(partnerSlug)) {
+            return res.status(400).json({ error: 'Invalid slug format' });
+        }
 
-        const file = req.file;
-        const baseUrl = `/uploads/partners/${req.params.slug}/${file.filename}`;
+        const uploadRoot = path.resolve(PARTNER_UPLOADS_DIR);
+        const uploadDir = path.resolve(uploadRoot, path.basename(partnerSlug));
+        if (uploadDir !== path.join(uploadRoot, partnerSlug)) {
+            return res.status(400).json({ error: 'Invalid upload path' });
+        }
+
+        fs.mkdirSync(uploadDir, { recursive: true });
+        const safeName = `${uuidv4()}${detected.ext}`;
+        writtenPath = path.join(uploadDir, safeName);
+        fs.writeFileSync(writtenPath, req.file.buffer);
+
+        const baseUrl = `/uploads/partners/${partnerSlug}/${safeName}`;
 
         const type = req.body.type;
         if (type === 'logo' || type === 'background') {
@@ -1250,10 +1233,10 @@ router.post('/api/admin/partner/manage/:slug/upload', checkPartnerAccess, partne
             );
         }
 
-        res.json({ success: true, url: baseUrl, filename: file.filename });
+        res.json({ success: true, url: baseUrl, filename: safeName });
     } catch (err) {
-        if (req.file?.path) {
-            try { fs.unlinkSync(req.file.path); } catch {}
+        if (writtenPath) {
+            try { fs.unlinkSync(writtenPath); } catch {}
         }
         console.error('[PARTNER UPLOAD] Error:', err.message);
         res.status(500).json({ error: 'Upload failed' });
