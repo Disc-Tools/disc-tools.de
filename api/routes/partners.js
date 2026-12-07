@@ -19,18 +19,40 @@ const authMiddleware = require('../middleware/auth');
 const PARTNER_ROLE_ID = '1508659586339704883';
 const PARTNER_LOG_CHANNEL_ID = '1517825958575603743';
 
-// Only http(s) URLs may be stored/rendered as links (blocks javascript:/data: XSS).
-function isHttpUrl(v, maxLen) {
-    if (typeof v !== 'string') return false;
-    const s = v.trim();
-    if (!s || s.length > (maxLen || 200)) return false;
-    let u;
+function normalizeHttpUrl(value, maxLen) {
+    if (typeof value !== 'string') return null;
+    const raw = value.trim();
+    if (!raw || raw.length > (maxLen || 200)) return null;
+    let url;
     try {
-        u = new URL(s);
+        url = new URL(raw);
     } catch {
-        return false;
+        return null;
     }
-    return u.protocol === 'http:' || u.protocol === 'https:';
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (url.username || url.password) return null;
+    return url.href;
+}
+
+function normalizeDiscordUrl(value, maxLen) {
+    const normalized = normalizeHttpUrl(value, maxLen);
+    if (!normalized) return null;
+    const host = new URL(normalized).hostname.toLowerCase();
+    if (host !== 'discord.gg' && host !== 'discord.com' && host !== 'www.discord.com') {
+        return null;
+    }
+    return normalized;
+}
+
+function normalizeName(value, maxLen) {
+    if (typeof value !== 'string') return null;
+    const name = value
+        .replace(/[<>"]/g, '')
+        .replace(/[\u0000-\u001f\u007f]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLen || 100);
+    return name || null;
 }
 
 async function sendPartnerLog(embed, content) {
@@ -279,6 +301,16 @@ router.put('/api/user/partner', authMiddleware, async (req, res) => {
     try {
         const { description, website, discord_server, logo } = req.body;
 
+        const normalizedWebsite = website === undefined ? null : normalizeHttpUrl(website);
+        const normalizedDiscord = discord_server === undefined ? null : normalizeDiscordUrl(discord_server);
+
+        if (website !== undefined && website !== null && website !== '' && !normalizedWebsite) {
+            return res.status(400).json({ error: 'Website must be a valid http(s) URL' });
+        }
+        if (discord_server !== undefined && discord_server !== null && discord_server !== '' && !normalizedDiscord) {
+            return res.status(400).json({ error: 'Discord Server must be a valid Discord URL' });
+        }
+
         const existing = await db.query(
             `SELECT id FROM partners WHERE user_id = $1 AND status = 'active'`,
             [req.user.id]
@@ -294,7 +326,7 @@ router.put('/api/user/partner', authMiddleware, async (req, res) => {
                 discord_server = COALESCE($3, discord_server),
                 logo = COALESCE($4, logo)
              WHERE user_id = $5 AND status = 'active'`,
-            [description, website, discord_server, logo, req.user.id]
+            [description, normalizedWebsite, normalizedDiscord, logo, req.user.id]
         );
 
         res.json({ success: true });
@@ -350,13 +382,16 @@ router.post('/api/partners/request', authMiddleware, async (req, res) => {
             return res.status(400).json({ error: 'You must accept the Partner Terms to submit a partnership request. Please see https://disc-tools.de/partner/terms/' });
         }
 
-        if (!name) {
+        const normalizedName = normalizeName(name);
+        if (!normalizedName) {
             return res.status(400).json({ error: 'Project name is required' });
         }
-        if (!website && !discordServer) {
+        const normalizedWebsite = website ? normalizeHttpUrl(website) : null;
+        const normalizedDiscord = discordServer ? normalizeDiscordUrl(discordServer) : null;
+        if (!normalizedWebsite && !normalizedDiscord) {
             return res.status(400).json({ error: 'Either a Website or Discord Server link is required' });
         }
-        if ((website && !isHttpUrl(website)) || (discordServer && !isHttpUrl(discordServer))) {
+        if ((website && !normalizedWebsite) || (discordServer && !normalizedDiscord)) {
             return res.status(400).json({ error: 'Website and Discord Server must be valid http(s) URLs' });
         }
 
@@ -381,15 +416,15 @@ router.post('/api/partners/request', authMiddleware, async (req, res) => {
                 req.user.id,
                 req.user.username,
                 req.user.avatar,
-                name,
-                discordServer || null,
+                normalizedName,
+                normalizedDiscord,
                 req.body.description || null,
-                website || null,
+                normalizedWebsite,
                 'pending'
             ]
         );
 
-        console.log(`[PARTNERS] Request submitted by ${req.user.username} for ${name}`);
+        console.log(`[PARTNERS] Request submitted by ${req.user.username} for ${normalizedName}`);
 
         // Send confirmation DM
         try {
@@ -414,7 +449,7 @@ router.post('/api/partners/request', authMiddleware, async (req, res) => {
                     embeds: [{
                         color: 0x5865F2,
                         title: '📨 Partnership Request Received',
-                        description: `Thank you for applying, **${req.user.username}**!\n\nWe have received your partnership request for **${name}** and our team will review it as soon as possible.`,
+                        description: `Thank you for applying, **${req.user.username}**!\n\nWe have received your partnership request for **${normalizedName}** and our team will review it as soon as possible.`,
                         fields: [{
                             name: '⏳ How long does it take?',
                             value: 'There is no fixed timeframe - it depends on the project and team availability. Please do **not** message team members asking for updates. We will notify you via DM once a decision has been made.'
@@ -439,11 +474,11 @@ router.post('/api/partners/request', authMiddleware, async (req, res) => {
                     embeds: [{
                         color: 0xF1C40F,
                         title: '📩 New Partnership Request',
-                        description: `**${name}** has submitted a partnership request.`,
+                        description: `**${normalizedName}** has submitted a partnership request.`,
                         fields: [
                             { name: 'Applicant', value: `${req.user.username} (\`${req.user.id}\`)`, inline: true },
-                            { name: 'Discord', value: discordServer || '-', inline: true },
-                            { name: 'Website', value: website || '-', inline: true }
+                            { name: 'Discord', value: normalizedDiscord || '-', inline: true },
+                            { name: 'Website', value: normalizedWebsite || '-', inline: true }
                         ],
                         url: 'https://admin.disc-tools.de/partners/',
                         footer: { text: 'Disc-Tools Partnership Program' }
@@ -516,17 +551,17 @@ router.post('/api/admin/partner/requests/:id/approve', checkAdmin, async (req, r
         }
 
         // Insert into partners table
-        const slug = generateSlug(partnerReq.name);
-        // Sanitize historic request values (submitted before URL validation existed)
-        const safeWebsite = isHttpUrl(partnerReq.website) ? partnerReq.website.trim() : null;
-        const safeDiscord = isHttpUrl(partnerReq.discord_server) ? partnerReq.discord_server.trim() : null;
+        const safeName = normalizeName(partnerReq.name) || 'Partner';
+        const slug = generateSlug(safeName);
+        const safeWebsite = normalizeHttpUrl(partnerReq.website);
+        const safeDiscord = normalizeDiscordUrl(partnerReq.discord_server);
         await db.query(
             `INSERT INTO partners (id, name, slug, logo, description, website, discord_server, user_id, status, approved_by, approved_at, created_at, expires_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW(), $11)
              ON CONFLICT (id) DO NOTHING`,
             [
                 partnerReq.id,
-                partnerReq.name,
+                safeName,
                 slug,
                 null,
                 partnerReq.description,
@@ -574,7 +609,7 @@ router.post('/api/admin/partner/requests/:id/approve', checkAdmin, async (req, r
                         {
                             color: 0x2ECC71,
                             title: '🎉 Partnership Approved!',
-                            description: `Your partnership request for **${partnerReq.name}** has been approved!\n\nYou have been given the <@&${PARTNER_ROLE_ID}> role in our server. Welcome to the team! 🤝\n\n**Duration:** ${durationLabel}`,
+                            description: `Your partnership request for **${safeName}** has been approved!\n\nYou have been given the <@&${PARTNER_ROLE_ID}> role in our server. Welcome to the team! 🤝\n\n**Duration:** ${durationLabel}`,
                             footer: { text: 'Disc-Tools Partnership Program' }
                         }
                     ]
@@ -595,9 +630,9 @@ router.post('/api/admin/partner/requests/:id/approve', checkAdmin, async (req, r
         sendPartnerLog({
             color: 0x2ECC71,
             title: '🤝 Partnership Started',
-            description: `**${partnerReq.name}** is now a partner of **disc-tools.de**!`,
+            description: `**${safeName}** is now a partner of **disc-tools.de**!`,
             fields: [
-                { name: 'Partner', value: `**${partnerReq.name}** (<@${partnerReq.user_id}>)`, inline: false },
+                { name: 'Partner', value: `**${safeName}** (<@${partnerReq.user_id}>)`, inline: false },
                 { name: 'Accepted by', value: `<@${req.user.id}>`, inline: true },
                 { name: 'Duration', value: expiresAt ? `${durationLabel} (until <t:${Math.floor(expiresAt.getTime() / 1000)}:F>)` : '∞ Permanent', inline: true }
             ],
@@ -825,7 +860,13 @@ router.put('/api/admin/partners/:id', checkAdmin, async (req, res) => {
     try {
         const { name, logo, description, website, discord_server, user_id, user_ids, duration } = req.body;
 
-        if ((website && !isHttpUrl(website)) || (discord_server && !isHttpUrl(discord_server))) {
+        const normalizedName = name !== undefined ? normalizeName(name) : null;
+        const normalizedWebsite = website ? normalizeHttpUrl(website) : null;
+        const normalizedDiscord = discord_server ? normalizeDiscordUrl(discord_server) : null;
+        if (name !== undefined && !normalizedName) {
+            return res.status(400).json({ error: 'Invalid partner name' });
+        }
+        if ((website && !normalizedWebsite) || (discord_server && !normalizedDiscord)) {
             return res.status(400).json({ error: 'Website and Discord Server must be valid http(s) URLs' });
         }
 
@@ -837,7 +878,7 @@ router.put('/api/admin/partners/:id', checkAdmin, async (req, res) => {
             return res.status(404).json({ error: 'Partner not found' });
         }
 
-        const slug = name ? generateSlug(name) : undefined;
+        const slug = normalizedName ? generateSlug(normalizedName) : undefined;
 
         let expiresAt = undefined;
         if (duration !== undefined) {
@@ -859,7 +900,7 @@ router.put('/api/admin/partners/:id', checkAdmin, async (req, res) => {
                 user_id = COALESCE($7, user_id),
                 expires_at = COALESCE($8, expires_at)
              WHERE id = $9`,
-            [name || null, slug || null, description || null, website || null, discord_server || null, logo || null, user_id || null, expiresAt, req.params.id]
+            [normalizedName, slug || null, description || null, normalizedWebsite, normalizedDiscord, logo || null, user_id || null, expiresAt, req.params.id]
         );
 
         if (user_ids !== undefined) {
@@ -978,13 +1019,16 @@ router.post('/api/admin/partners/add', checkAdmin, async (req, res) => {
     try {
         const { name, logo, description, website, discordServer, user_ids, duration } = req.body;
 
-        if (!name || (!user_ids && !req.body.user_id)) {
+        const normalizedName = normalizeName(name);
+        const normalizedWebsite = website ? normalizeHttpUrl(website) : null;
+        const normalizedDiscord = discordServer ? normalizeDiscordUrl(discordServer) : null;
+        if (!normalizedName || (!user_ids && !req.body.user_id)) {
             return res.status(400).json({ error: 'Name and at least one User ID are required' });
         }
-        if (!website && !discordServer) {
+        if (!normalizedWebsite && !normalizedDiscord) {
             return res.status(400).json({ error: 'Either Website or Discord Server link is required' });
         }
-        if ((website && !isHttpUrl(website)) || (discordServer && !isHttpUrl(discordServer))) {
+        if ((website && !normalizedWebsite) || (discordServer && !normalizedDiscord)) {
             return res.status(400).json({ error: 'Website and Discord Server must be valid http(s) URLs' });
         }
 
@@ -996,14 +1040,14 @@ router.post('/api/admin/partners/add', checkAdmin, async (req, res) => {
         }
 
         const partnerId = `${Date.now()}_${req.user.id}`;
-        const slug = generateSlug(name);
+        const slug = generateSlug(normalizedName);
 
         await db.query(
             `INSERT INTO partners (id, name, slug, logo, description, website, discord_server, user_id, status, approved_by, approved_at, created_at, expires_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW(), $11)`,
             [
-                partnerId, name, slug, logo || null, description,
-                website || null, discordServer || null, ids[0] || null,
+                partnerId, normalizedName, slug, logo || null, description,
+                normalizedWebsite, normalizedDiscord, ids[0] || null,
                 'active', req.user.id, expiresAt
             ]
         );
@@ -1019,7 +1063,7 @@ router.post('/api/admin/partners/add', checkAdmin, async (req, res) => {
             sendMemberDM(uid, {
                 color: 0x2ECC71,
                 title: '🤝 Added to Partnership',
-                description: `You have been added to the partnership **${name}** on **disc-tools.de**!${expiresAt ? `\n\n**Duration:** Until <t:${Math.floor(expiresAt.getTime() / 1000)}:D>` : ''}`,
+                description: `You have been added to the partnership **${normalizedName}** on **disc-tools.de**!${expiresAt ? `\n\n**Duration:** Until <t:${Math.floor(expiresAt.getTime() / 1000)}:D>` : ''}`,
                 footer: { text: 'Disc-Tools Partnership Program' }
             });
         }
@@ -1028,9 +1072,9 @@ router.post('/api/admin/partners/add', checkAdmin, async (req, res) => {
         sendPartnerLog({
             color: 0x2ECC71,
             title: '🤝 Partnership Started',
-            description: `**${name}** is now a partner of **disc-tools.de**!`,
+            description: `**${normalizedName}** is now a partner of **disc-tools.de**!`,
             fields: [
-                { name: 'Partner', value: `**${name}** (<@${ids[0] || req.user.id}>)`, inline: false },
+                { name: 'Partner', value: `**${normalizedName}** (<@${ids[0] || req.user.id}>)`, inline: false },
                 { name: 'Accepted by', value: `<@${req.user.id}>`, inline: true },
                 { name: 'Duration', value: expiresAt ? `Until <t:${Math.floor(expiresAt.getTime() / 1000)}:F>` : '∞ Permanent', inline: true }
             ],
@@ -1228,7 +1272,13 @@ async function updatePartnerManage(req, res) {
     try {
         const { name, description, website, discord_server, user_ids } = req.body;
 
-        if ((website && !isHttpUrl(website)) || (discord_server && !isHttpUrl(discord_server))) {
+        const normalizedName = name !== undefined ? normalizeName(name) : null;
+        const normalizedWebsite = website ? normalizeHttpUrl(website) : null;
+        const normalizedDiscord = discord_server ? normalizeDiscordUrl(discord_server) : null;
+        if (name !== undefined && !normalizedName) {
+            return res.status(400).json({ error: 'Invalid partner name' });
+        }
+        if ((website && !normalizedWebsite) || (discord_server && !normalizedDiscord)) {
             return res.status(400).json({ error: 'Website and Discord Server must be valid http(s) URLs' });
         }
 
@@ -1239,13 +1289,13 @@ async function updatePartnerManage(req, res) {
                 website = COALESCE($3, website),
                 discord_server = COALESCE($4, discord_server)
              WHERE id = $5`,
-            [name || null, description || null, website || null, discord_server || null, req.partner.id]
+            [normalizedName, description || null, normalizedWebsite, normalizedDiscord, req.partner.id]
         );
 
-        if (name) {
+        if (normalizedName) {
             await db.query(
                 'UPDATE partners SET slug = $1 WHERE id = $2',
-                [generateSlug(name), req.partner.id]
+                [generateSlug(normalizedName), req.partner.id]
             );
         }
 
@@ -1256,7 +1306,7 @@ async function updatePartnerManage(req, res) {
             );
             await syncPartnerMembers(
                 req.partner.id,
-                name || req.partner.name || 'Unknown',
+                normalizedName || req.partner.name || 'Unknown',
                 Array.isArray(user_ids) ? user_ids : [],
                 oldMembers.rows.map(r => r.user_id)
             );
