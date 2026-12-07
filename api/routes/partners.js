@@ -303,12 +303,16 @@ router.put('/api/user/partner', authMiddleware, async (req, res) => {
 
         const normalizedWebsite = website === undefined ? null : normalizeHttpUrl(website);
         const normalizedDiscord = discord_server === undefined ? null : normalizeDiscordUrl(discord_server);
+        const normalizedLogo = typeof logo === 'string' && LOGO_PATH_RE.test(logo) ? logo : null;
 
         if (website !== undefined && website !== null && website !== '' && !normalizedWebsite) {
             return res.status(400).json({ error: 'Website must be a valid http(s) URL' });
         }
         if (discord_server !== undefined && discord_server !== null && discord_server !== '' && !normalizedDiscord) {
             return res.status(400).json({ error: 'Discord Server must be a valid Discord URL' });
+        }
+        if (logo !== undefined && logo !== null && logo !== '' && !normalizedLogo) {
+            return res.status(400).json({ error: 'Logo must be an uploaded image path' });
         }
 
         const existing = await db.query(
@@ -326,7 +330,7 @@ router.put('/api/user/partner', authMiddleware, async (req, res) => {
                 discord_server = COALESCE($3, discord_server),
                 logo = COALESCE($4, logo)
              WHERE user_id = $5 AND status = 'active'`,
-            [description, normalizedWebsite, normalizedDiscord, logo, req.user.id]
+            [description, normalizedWebsite, normalizedDiscord, normalizedLogo, req.user.id]
         );
 
         res.json({ success: true });
@@ -1095,8 +1099,38 @@ fs.mkdirSync(PARTNER_UPLOADS_DIR, { recursive: true });
 
 const ALLOWED_MIMES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const MAX_IMAGE_SIZE = 1 * 1024 * 1024;
+const LOGO_PATH_RE = /^\/uploads\/partners\/[a-z0-9-]{2,32}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|gif|webp)$/;
 
 const SLUG_RE = /^[a-z0-9-]{2,32}$/;
+
+function detectImageType(filePath) {
+    let fd;
+    try {
+        fd = fs.openSync(filePath, 'r');
+        const header = Buffer.alloc(12);
+        const bytesRead = fs.readSync(fd, header, 0, header.length, 0);
+        if (bytesRead >= 8 && header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+            return { mime: 'image/png', ext: '.png' };
+        }
+        if (bytesRead >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
+            return { mime: 'image/jpeg', ext: '.jpg' };
+        }
+        if (bytesRead >= 6) {
+            const signature = header.toString('ascii', 0, 6);
+            if (signature === 'GIF87a' || signature === 'GIF89a') {
+                return { mime: 'image/gif', ext: '.gif' };
+            }
+        }
+        if (bytesRead >= 12 && header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP') {
+            return { mime: 'image/webp', ext: '.webp' };
+        }
+    } catch {
+        return null;
+    } finally {
+        if (fd !== undefined) fs.closeSync(fd);
+    }
+    return null;
+}
 
 const partnerUpload = multer({
     storage: multer.diskStorage({
@@ -1184,10 +1218,22 @@ router.post('/api/admin/partner/manage/:slug/upload', checkPartnerAccess, partne
     try {
         if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
+        const detected = detectImageType(req.file.path);
+        if (!detected) {
+            try { fs.unlinkSync(req.file.path); } catch {}
+            return res.status(400).json({ error: 'Invalid image content' });
+        }
+
+        const safeName = `${uuidv4()}${detected.ext}`;
+        const safePath = path.join(path.dirname(req.file.path), safeName);
+        fs.renameSync(req.file.path, safePath);
+        req.file.filename = safeName;
+        req.file.path = safePath;
+        req.file.mimetype = detected.mime;
+
         const file = req.file;
         const baseUrl = `/uploads/partners/${req.params.slug}/${file.filename}`;
 
-        // Remove old file if replacing same type
         const type = req.body.type;
         if (type === 'logo' || type === 'background') {
             const old = await db.query(
@@ -1206,6 +1252,9 @@ router.post('/api/admin/partner/manage/:slug/upload', checkPartnerAccess, partne
 
         res.json({ success: true, url: baseUrl, filename: file.filename });
     } catch (err) {
+        if (req.file?.path) {
+            try { fs.unlinkSync(req.file.path); } catch {}
+        }
         console.error('[PARTNER UPLOAD] Error:', err.message);
         res.status(500).json({ error: 'Upload failed' });
     }
