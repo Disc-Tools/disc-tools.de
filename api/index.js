@@ -21,10 +21,15 @@ app.use(helmet({
         directives: {
             defaultSrc: ["'self'"],
             scriptSrc: ["'self'", "'unsafe-inline'"],
+            scriptSrcAttr: ["'none'"],
             styleSrc: ["'self'", "'unsafe-inline'"],
             imgSrc: ["'self'", "data:", "blob:", "https://cdn.discordapp.com", "https://cdn.jsdelivr.net", "https://i.scdn.co", "https://mosaic.scdn.co", "https://image-cdn-ak.spotifycdn.com", "https://www.google.com", "https://t2.gstatic.com", "https://*.giphy.com", "https://icons.duckduckgo.com", "https://avatars.githubusercontent.com", "https://static-cdn.jtvnw.net", "https://storage.ko-fi.com"],
             connectSrc: ["'self'", "https://discord.com", "https://umami.disc-tools.de", "https://soundcloud.com", "https://api.stripe.com"],
             frameSrc: ["'self'", "https://open.spotify.com", "https://w.soundcloud.com", "https://www.google.com", "https://stripe.com"],
+            frameAncestors: ["'none'"],
+            baseUri: ["'none'"],
+            objectSrc: ["'none'"],
+            formAction: ["'self'"],
             fontSrc: ["'self'"]
         }
     },
