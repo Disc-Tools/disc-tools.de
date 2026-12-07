@@ -923,7 +923,7 @@ router.put('/api/admin/partners/:id', checkAdmin, async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error('[ADMIN PARTNERS] Update failed:', err.message, err.stack);
-        res.status(500).json({ error: 'Failed to update partner: ' + err.message });
+        res.status(500).json({ error: 'Failed to update partner' });
     }
 });
 
@@ -1209,8 +1209,8 @@ async function checkPartnerAccess(req, res, next) {
 
         return res.status(403).json({ error: 'Not authorized to manage this partner' });
     } catch (err) {
-        console.error('[PARTNER ACCESS] Error:', err.message);
-        return res.status(403).json({ error: 'Access check failed: ' + err.message });
+        console.error('[PARTNER ACCESS] Error:', err);
+        return res.status(403).json({ error: 'Not authorized to manage this partner' });
     }
 }
 
@@ -1364,7 +1364,7 @@ async function updatePartnerManage(req, res) {
         res.json({ success: true });
     } catch (err) {
         console.error('[PARTNER MANAGE] Update failed:', err.message, err.stack);
-        res.status(500).json({ error: 'Failed to update partner: ' + err.message });
+        res.status(500).json({ error: 'Failed to update partner' });
     }
 }
 
