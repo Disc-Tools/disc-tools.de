@@ -830,7 +830,7 @@ app.get('/api/user-lookup/eligibility', async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -888,7 +888,7 @@ app.get('/api/user-lookup/:id', async (req, res) => {
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -1020,7 +1020,7 @@ app.get('/api/server-lookup/eligibility', async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -1078,7 +1078,7 @@ app.get('/api/server-lookup/:id', async (req, res) => {
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -1245,7 +1245,7 @@ app.get('/api/invite-lookup/eligibility', async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -1303,7 +1303,7 @@ app.get('/api/invite-lookup/:code', async (req, res) => {
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -1430,7 +1430,7 @@ app.get('/api/alt-lookup/eligibility', async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -1463,7 +1463,7 @@ app.get('/api/alt-lookup/:id', async (req, res) => {
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -1656,7 +1656,7 @@ app.get('/api/fake-lookup/eligibility', async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -1714,7 +1714,7 @@ app.get('/api/fake-lookup/:id', async (req, res) => {
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
