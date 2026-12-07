@@ -455,7 +455,8 @@ router.delete('/developer-tokens', requireDeveloperSession, requireDeveloperPrem
     }
 });
 
-const { takeDeveloperTokenRequest, sendDeveloperLimit } = require('../middleware/rateLimiter');
+const rateLimitMiddleware = require('../middleware/rateLimiter');
+const { takeDeveloperTokenRequest, sendDeveloperLimit } = rateLimitMiddleware;
 const developerRestrictions = require('../utils/developerRestrictions')(db);
 const { cleanLink: cleanDeveloperLink, invalidLink } = require('./link-cleaner');
 
@@ -773,7 +774,7 @@ router.post('/developer-logout', async (req, res) => {
 });
 
 // --- Get Current User ---
-router.get('/me', async (req, res) => {
+router.get('/me', rateLimitMiddleware, async (req, res) => {
     const token = req.cookies.token;
     const sessionId = req.cookies.session_id;
     if (!token) return res.json({ authenticated: false });
@@ -801,7 +802,7 @@ router.get('/me', async (req, res) => {
 });
 
 // --- Fresh user data from Discord (Nitro detection etc.) ---
-router.get('/me/refresh', async (req, res) => {
+router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
     const token = req.cookies.token;
     const sessionId = req.cookies.session_id;
     if (!token) return res.json({ authenticated: false });
