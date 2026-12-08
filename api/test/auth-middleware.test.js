@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const jwt = require('jsonwebtoken');
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const csrfMiddleware = require('../middleware/csrf');
 
 const secret = 'testsecret1234567890testsecret';
 process.env.JWT_SECRET = secret;
@@ -97,6 +98,7 @@ describe('protected partner route', () => {
         const app = express();
         app.use(express.json());
         app.use(cookieParser());
+        app.use(csrfMiddleware);
         app.use(partnersRouter);
         await new Promise((resolve) => {
             server = app.listen(0, '127.0.0.1', () => {

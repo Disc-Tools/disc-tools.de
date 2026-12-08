@@ -47,6 +47,9 @@ app.use(helmet({
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
+const csrfMiddleware = require('./middleware/csrf');
+app.use(csrfMiddleware);
+
 // Rate limiting
 const rateLimitMiddleware = require('./middleware/rateLimiter');
 app.use(rateLimitMiddleware);
