@@ -7,6 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const db = require('../db');
 const auth = require('../middleware/auth');
+const { resolveSession } = auth;
 
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
 const INTERNAL_SECRET = process.env.GIFS_INTERNAL_SECRET;
@@ -380,15 +381,8 @@ router.get('/gifs/:id', async (req, res) => {
 
         // Pending NSFW darf nur der Uploader sehen
         if (gif.moderation_status !== 'approved') {
-            const token = req.cookies?.token;
-            let userId = null;
-            if (token) {
-                try {
-                    const jwt = require('jsonwebtoken');
-                    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-                    userId = decoded.id;
-                } catch {}
-            }
+            const session = await resolveSession(req);
+            const userId = session.user?.id || null;
             if (gif.user_id !== userId) {
                 return res.status(404).json({ error: 'GIF not found' });
             }

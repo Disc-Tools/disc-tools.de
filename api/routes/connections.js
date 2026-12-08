@@ -1,11 +1,11 @@
 const crypto = require('crypto');
 const express = require('express');
 const axios = require('axios');
-const jwt = require('jsonwebtoken');
 const router = express.Router();
 
-const JWT_SECRET = process.env.JWT_SECRET;
 const db = require('../db');
+const authMiddleware = require('../middleware/auth');
+const { resolveSession } = authMiddleware;
 
 const PROVIDERS = {
     github: {
@@ -81,16 +81,7 @@ const PROVIDERS = {
     }
 })();
 
-function requireAuth(req, res, next) {
-    const token = req.cookies.token;
-    if (!token) return res.status(401).json({ error: 'Not authenticated' });
-    try {
-        req.user = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-        next();
-    } catch {
-        res.status(401).json({ error: 'Invalid token' });
-    }
-}
+const requireAuth = authMiddleware;
 
 // --- GET /api/auth/connections - list linked accounts ---
 router.get('/auth/connections', requireAuth, async (req, res) => {
@@ -146,16 +137,10 @@ router.get('/auth/:provider/callback', async (req, res) => {
     }
     res.clearCookie('oauth_link_provider');
 
-    const token = req.cookies.token;
-    if (!token) return res.status(401).send('Not authenticated');
+    const session = await resolveSession(req);
+    if (!session.user) return res.status(401).send('Invalid authentication');
 
-    let userId;
-    try {
-        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-        userId = decoded.id;
-    } catch {
-        return res.status(401).send('Invalid authentication');
-    }
+    const userId = session.user.id;
 
     try {
         const tokenPayload = p.customTokenPayload
@@ -242,7 +227,8 @@ router.post('/auth/connections/:provider/unlink', requireAuth, async (req, res) 
 router.get('/team/profiles/:username/connections', async (req, res) => {
     try {
         const profileResult = await db.query(
-            `SELECT user_id FROM profiles WHERE LOWER(username) = $1 AND activated = $2`,
+            `SELECT user_id FROM profiles
+              WHERE LOWER(username) = $1 AND activated = $2 AND visibility = 'public'`,
             [req.params.username.toLowerCase(), true]
         );
         if (profileResult.rows.length === 0) return res.json([]);

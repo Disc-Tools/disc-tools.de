@@ -1,13 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
-const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 const db = require('../db');
+const { resolveSession } = require('../middleware/auth');
 
-const JWT_SECRET = process.env.JWT_SECRET;
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || null;
 const GUILD_ID = process.env.GUILD_ID || '1502369884322136326';
 
@@ -106,13 +105,12 @@ const TEAM_ROLES = [
 const ALL_TEAM_ROLE_IDS = TEAM_ROLES.map(r => r.id);
 
 async function checkTeamRole(req, res, next) {
-    const token = req.cookies.token;
-    if (!token) return res.status(401).json({ error: 'Not authenticated' });
+    const session = await resolveSession(req);
+    if (!session.user) return res.status(401).json({ error: session.error });
+    const decoded = session.user;
+    req.user = decoded;
 
     try {
-        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-        req.user = decoded;
-
         const cacheKey = `team_${decoded.id}`;
         if (apiCache.has(cacheKey)) {
             const cached = apiCache.get(cacheKey);
@@ -948,16 +946,10 @@ router.get('/auth/spotify/callback', async (req, res) => {
     }
     res.clearCookie('spotify_oauth_state');
 
-    const token = req.cookies.token;
-    if (!token) return res.status(401).send('Unauthorized connection attempt.');
+    const session = await resolveSession(req);
+    if (!session.user) return res.status(401).send('Unauthorized connection attempt.');
 
-    let userId;
-    try {
-        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-        userId = decoded.id;
-    } catch (e) {
-        return res.status(401).send('Unauthorized connection attempt.');
-    }
+    const userId = session.user.id;
 
     const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID;
     const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET;
@@ -1052,14 +1044,9 @@ router.get('/spotify/currently-playing', async (req, res) => {
         let targetUserId = req.query.userId;
 
         if (!targetUserId) {
-            const token = req.cookies.token;
-            if (!token) return res.json({ currentlyListening: null });
-            try {
-                const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-                targetUserId = decoded.id;
-            } catch (err) {
-                return res.json({ currentlyListening: null });
-            }
+            const session = await resolveSession(req);
+            if (!session.user) return res.json({ currentlyListening: null });
+            targetUserId = session.user.id;
         } else if (!/^\d{17,20}$/.test(String(targetUserId))) {
             return res.json({ currentlyListening: null });
         }
@@ -1081,14 +1068,8 @@ router.get('/spotify/currently-playing', async (req, res) => {
         }
 
         if (profile.visibility !== 'public' || !profile.activated) {
-            const token = req.cookies.token;
-            let isOwner = false;
-            if (token) {
-                try {
-                    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-                    isOwner = decoded.id === targetUserId;
-                } catch (e) {}
-            }
+            const session = await resolveSession(req);
+            const isOwner = session.user?.id === targetUserId;
             if (!isOwner) {
                 return res.json({ currentlyListening: null });
             }

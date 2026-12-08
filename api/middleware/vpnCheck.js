@@ -1,6 +1,7 @@
 const axios = require('axios');
 const db = require('../db');
 const { hashIP, hashIPLegacy } = require('../utils/ip');
+const { resolveSession } = require('./auth');
 
 const vpnCache = new Map();
 const CACHE_TTL_VPN = 5 * 60 * 1000;
@@ -144,13 +145,9 @@ async function vpnMiddleware(req, res, next) {
     }
 
     // Authenticated users skip VPN check - EXCEPT for /verify (must be without VPN)
-    const token = req.cookies?.token;
-    if (token && !req.path.startsWith('/verify')) {
-        try {
-            const jwt = require('jsonwebtoken');
-            jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-            return next();
-        } catch (e) {}
+    if (!req.path.startsWith('/verify')) {
+        const session = await resolveSession(req);
+        if (session.user) return next();
     }
 
     const result = await checkVpn(ip);
