@@ -23,6 +23,7 @@ const express = require('express');
 const axios = require('axios');
 const jwt = require('jsonwebtoken');
 const router = express.Router();
+const { resolveSession } = require('../middleware/auth');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const DEVELOPER_JWT_SECRET = JWT_SECRET &&
@@ -979,11 +980,11 @@ router.get('/logout', async (req, res) => {
 
 // --- Lightweight guild profile data (roles, badges) - separate from JWT cookie ---
 router.get('/guild-profile', async (req, res) => {
-    const token = req.cookies.token;
-    if (!token) return res.json({ ok: false });
+    const session = await resolveSession(req);
+    if (!session.user) return res.json({ ok: false });
+    const decoded = session.user;
 
     try {
-        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
         const result = { ok: true, guild_nick: null, guild_roles: [], guild_role_data: [], profile_badges: [] };
 
         const at = req.cookies.discord_at;

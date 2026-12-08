@@ -3,11 +3,11 @@ const db = require('../db');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
-async function authMiddleware(req, res, next) {
+async function loadSession(req) {
     const token = req.cookies?.token;
     const sessionId = req.cookies?.session_id;
     if (!token || !sessionId) {
-        return res.status(401).json({ error: 'Not authenticated' });
+        return { status: 401, error: 'Not authenticated' };
     }
 
     try {
@@ -22,14 +22,40 @@ async function authMiddleware(req, res, next) {
             [sessionId, decoded.id]
         );
         if (rows.length === 0) {
-            return res.status(401).json({ error: 'Session expired or revoked' });
+            return { status: 401, error: 'Session expired or revoked' };
         }
-        req.user = decoded;
-        req.sessionId = sessionId;
-        next();
+        return { user: decoded, sessionId };
     } catch (err) {
-        res.status(401).json({ error: 'Invalid token' });
+        return { status: 401, error: 'Invalid token' };
     }
 }
 
+async function resolveSession(req) {
+    if (!req._authSession) {
+        req._authSession = loadSession(req);
+    }
+    return req._authSession;
+}
+
+async function authMiddleware(req, res, next) {
+    const session = await resolveSession(req);
+    if (!session.user) {
+        return res.status(session.status).json({ error: session.error });
+    }
+    req.user = session.user;
+    req.sessionId = session.sessionId;
+    next();
+}
+
+async function optionalAuth(req, res, next) {
+    const session = await resolveSession(req);
+    if (session.user) {
+        req.user = session.user;
+        req.sessionId = session.sessionId;
+    }
+    next();
+}
+
 module.exports = authMiddleware;
+module.exports.resolveSession = resolveSession;
+module.exports.optionalAuth = optionalAuth;

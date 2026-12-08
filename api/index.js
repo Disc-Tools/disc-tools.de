@@ -7,7 +7,6 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const jwt = require('jsonwebtoken');
 
 dotenv.config();
 
@@ -51,6 +50,9 @@ app.use(cookieParser());
 // Rate limiting
 const rateLimitMiddleware = require('./middleware/rateLimiter');
 app.use(rateLimitMiddleware);
+
+const authMiddleware = require('./middleware/auth');
+const { optionalAuth, resolveSession } = authMiddleware;
 
 // CORS
 const corsMiddleware = require('./middleware/cors');
@@ -254,15 +256,9 @@ app.get('/api/team', async (req, res) => {
     }
 })();
 
-app.get('/api/username-history/eligibility', async (req, res) => {
+app.get('/api/username-history/eligibility', optionalAuth, async (req, res) => {
     try {
-        const token = req.cookies?.token;
-        let user = null;
-        if (token) {
-            try {
-                user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-            } catch (e) {}
-        }
+        const user = req.user;
 
         if (!user) {
             return res.json({
@@ -373,14 +369,8 @@ app.get('/api/username-history/:userId', async (req, res) => {
         }
 
         // Premium-only: require login + premium
-        const token = req.cookies?.token;
-        let user = null;
-        if (token) {
-            try {
-                user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-            } catch (e) {}
-        }
-
+        const session = await resolveSession(req);
+        const user = session.user;
         if (!user) {
             return res.status(403).json({
                 error: 'Access denied',
@@ -446,12 +436,9 @@ app.get('/api/username-history/:userId', async (req, res) => {
     }
 });
 
-app.post('/api/username-history/optout', async (req, res) => {
+app.post('/api/username-history/optout', authMiddleware, async (req, res) => {
     try {
-        const token = req.cookies?.token;
-        if (!token) return res.status(401).json({ error: 'Not authenticated' });
-
-        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        const decoded = req.user;
 
         const existing = await db.query(
             `SELECT 1 FROM username_history_optout WHERE user_id = $1`,
@@ -474,12 +461,10 @@ app.post('/api/username-history/optout', async (req, res) => {
     }
 });
 
-app.get('/api/username-history/optout/status', async (req, res) => {
+app.get('/api/username-history/optout/status', optionalAuth, async (req, res) => {
     try {
-        const token = req.cookies?.token;
-        if (!token) return res.json({ optedOut: false });
-
-        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        const decoded = req.user;
+        if (!decoded) return res.json({ optedOut: false });
 
         const result = await db.query(
             `SELECT 1 FROM username_history_optout WHERE user_id = $1`,
@@ -492,12 +477,11 @@ app.get('/api/username-history/optout/status', async (req, res) => {
     }
 });
 
-app.get('/api/user/check-beta', async (req, res) => {
+app.get('/api/user/check-beta', optionalAuth, async (req, res) => {
     try {
-        const token = req.cookies?.token;
-        if (!token) return res.json({ isBetaOrAdmin: false });
+        const decoded = req.user;
+        if (!decoded) return res.json({ isBetaOrAdmin: false });
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         let authorized = isBetaOrAdmin(decoded);
 
         if (!authorized && BOT_TOKEN) {
@@ -620,12 +604,11 @@ app.get('/api/user/check-beta', async (req, res) => {
 })();
 
 // GET: fetch user's read announcement IDs (optional auth)
-app.get('/api/announcements/read', async (req, res) => {
+app.get('/api/announcements/read', optionalAuth, async (req, res) => {
     try {
-        const token = req.cookies?.token;
-        if (!token) return res.json({ readIds: [] });
+        const decoded = req.user;
+        if (!decoded) return res.json({ readIds: [] });
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         const result = await db.query(
             'SELECT announcement_id FROM announcement_reads WHERE user_id = $1',
             [decoded.id]
@@ -637,12 +620,11 @@ app.get('/api/announcements/read', async (req, res) => {
 });
 
 // POST: mark announcement(s) as read/unread (optional auth, silent no-op for guests)
-app.post('/api/announcements/read', async (req, res) => {
+app.post('/api/announcements/read', optionalAuth, async (req, res) => {
     try {
-        const token = req.cookies?.token;
-        if (!token) return res.json({ success: true });
+        const decoded = req.user;
+        if (!decoded) return res.json({ success: true });
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         const { id, ids, unread, markAll } = req.body;
 
         if (markAll) {
@@ -812,16 +794,8 @@ setInterval(cleanupLinktreeProfiles, 60 * 60 * 1000);
     }
 })();
 
-app.get('/api/user-lookup/eligibility', async (req, res) => {
-    const token = req.cookies?.token;
-    let user = null;
-    if (token) {
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            console.error('[USER-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
-        }
-    }
+app.get('/api/user-lookup/eligibility', optionalAuth, async (req, res) => {
+    const user = req.user;
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false });
@@ -866,24 +840,14 @@ app.get('/api/user-lookup/eligibility', async (req, res) => {
     });
 });
 
-app.get('/api/user-lookup/:id', async (req, res) => {
+app.get('/api/user-lookup/:id', authMiddleware, async (req, res) => {
     try {
         const userId = req.params.id;
         if (!/^\d{17,20}$/.test(userId)) {
             return res.status(400).json({ error: 'Invalid User ID' });
         }
 
-        const token = req.cookies?.token;
-        if (!token) {
-            return res.status(401).json({ error: 'Not authenticated' });
-        }
-
-        let user;
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            return res.status(401).json({ error: 'Invalid token' });
-        }
+        const user = req.user;
 
         let isPremium = false;
         try {
@@ -1002,16 +966,8 @@ app.get('/api/user-lookup/:id', async (req, res) => {
 });
 
 // --- Server Lookup (Discord Widget API) ---
-app.get('/api/server-lookup/eligibility', async (req, res) => {
-    const token = req.cookies?.token;
-    let user = null;
-    if (token) {
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            console.error('[SERVER-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
-        }
-    }
+app.get('/api/server-lookup/eligibility', optionalAuth, async (req, res) => {
+    const user = req.user;
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false });
@@ -1056,24 +1012,14 @@ app.get('/api/server-lookup/eligibility', async (req, res) => {
     });
 });
 
-app.get('/api/server-lookup/:id', async (req, res) => {
+app.get('/api/server-lookup/:id', authMiddleware, async (req, res) => {
     try {
         const guildId = req.params.id;
         if (!/^\d{17,20}$/.test(guildId)) {
             return res.status(400).json({ error: 'Invalid Server ID' });
         }
 
-        const token = req.cookies?.token;
-        if (!token) {
-            return res.status(401).json({ error: 'Not authenticated' });
-        }
-
-        let user;
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            return res.status(401).json({ error: 'Invalid token' });
-        }
+        const user = req.user;
 
         let isPremium = false;
         try {
@@ -1227,16 +1173,8 @@ app.get('/api/server-lookup/:id/image', async (req, res) => {
 });
 
 // --- Invite Lookup ---
-app.get('/api/invite-lookup/eligibility', async (req, res) => {
-    const token = req.cookies?.token;
-    let user = null;
-    if (token) {
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            console.error('[INVITE-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
-        }
-    }
+app.get('/api/invite-lookup/eligibility', optionalAuth, async (req, res) => {
+    const user = req.user;
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false });
@@ -1281,24 +1219,14 @@ app.get('/api/invite-lookup/eligibility', async (req, res) => {
     });
 });
 
-app.get('/api/invite-lookup/:code', async (req, res) => {
+app.get('/api/invite-lookup/:code', authMiddleware, async (req, res) => {
     try {
         const code = req.params.code;
         if (!/^[A-Za-z0-9_-]{1,20}$/.test(code)) {
             return res.status(400).json({ error: 'Invalid invite code' });
         }
 
-        const token = req.cookies?.token;
-        if (!token) {
-            return res.status(401).json({ error: 'Not authenticated' });
-        }
-
-        let user;
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            return res.status(401).json({ error: 'Invalid token' });
-        }
+        const user = req.user;
 
         let isPremium = false;
         try {
@@ -1412,16 +1340,8 @@ app.get('/api/invite-lookup/:code', async (req, res) => {
 });
 
 // --- Alt Account Lookup (Premium only) ---
-app.get('/api/alt-lookup/eligibility', async (req, res) => {
-    const token = req.cookies?.token;
-    let user = null;
-    if (token) {
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            console.error('[ALT-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
-        }
-    }
+app.get('/api/alt-lookup/eligibility', optionalAuth, async (req, res) => {
+    const user = req.user;
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false, isPremium: false });
@@ -1441,24 +1361,14 @@ app.get('/api/alt-lookup/eligibility', async (req, res) => {
     res.json({ eligible: isPremium, isLoggedIn: true, isPremium: isPremium });
 });
 
-app.get('/api/alt-lookup/:id', async (req, res) => {
+app.get('/api/alt-lookup/:id', authMiddleware, async (req, res) => {
     try {
         const userId = req.params.id;
         if (!/^\d{17,20}$/.test(userId)) {
             return res.status(400).json({ error: 'Invalid User ID' });
         }
 
-        const token = req.cookies?.token;
-        if (!token) {
-            return res.status(401).json({ error: 'Not authenticated' });
-        }
-
-        let user;
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            return res.status(401).json({ error: 'Invalid token' });
-        }
+        const user = req.user;
 
         let isPremium = false;
         try {
@@ -1496,20 +1406,16 @@ app.get('/api/alt-lookup/:id', async (req, res) => {
         const at = req.cookies.discord_at;
         if (at) {
             try {
-                const sessToken = req.cookies.token;
-                if (sessToken) {
-                    const decoded = jwt.verify(sessToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-                    if (decoded.id === userId) {
-                        const profile = await discordFetch(
-                            `https://discord.com/api/v10/users/${userId}/profile`, at, 'Bearer '
-                        );
-                        if (Array.isArray(profile.badges)) {
-                            data.badges = profile.badges.map(b => ({
-                                id: b.id || null,
-                                description: b.description || null,
-                                icon: b.icon || null
-                            }));
-                        }
+                if (user.id === userId) {
+                    const profile = await discordFetch(
+                        `https://discord.com/api/v10/users/${userId}/profile`, at, 'Bearer '
+                    );
+                    if (Array.isArray(profile.badges)) {
+                        data.badges = profile.badges.map(b => ({
+                            id: b.id || null,
+                            description: b.description || null,
+                            icon: b.icon || null
+                        }));
                     }
                 }
             } catch (_) {
@@ -1638,16 +1544,8 @@ app.get('/api/alt-lookup/:id', async (req, res) => {
     }
 })();
 
-app.get('/api/fake-lookup/eligibility', async (req, res) => {
-    const token = req.cookies?.token;
-    let user = null;
-    if (token) {
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            console.error('[FAKE-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
-        }
-    }
+app.get('/api/fake-lookup/eligibility', optionalAuth, async (req, res) => {
+    const user = req.user;
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false });
@@ -1692,24 +1590,14 @@ app.get('/api/fake-lookup/eligibility', async (req, res) => {
     });
 });
 
-app.get('/api/fake-lookup/:id', async (req, res) => {
+app.get('/api/fake-lookup/:id', authMiddleware, async (req, res) => {
     try {
         const userId = req.params.id;
         if (!/^\d{17,20}$/.test(userId)) {
             return res.status(400).json({ error: 'Invalid User ID' });
         }
 
-        const token = req.cookies?.token;
-        if (!token) {
-            return res.status(401).json({ error: 'Not authenticated' });
-        }
-
-        let user;
-        try {
-            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        } catch (e) {
-            return res.status(401).json({ error: 'Invalid token' });
-        }
+        const user = req.user;
 
         let isPremium = false;
         try {
@@ -2250,19 +2138,9 @@ app.get('/api/profile-inspector/:id', async (req, res) => {
     }
 })();
 
-function getColorPickerUser(req) {
-    const token = req.cookies?.token;
-    if (!token) return null;
+app.get('/api/color-picker/history', optionalAuth, async (req, res) => {
     try {
-        return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    } catch (e) {
-        return null;
-    }
-}
-
-app.get('/api/color-picker/history', async (req, res) => {
-    try {
-        const user = getColorPickerUser(req);
+        const user = req.user;
         if (!user) {
             return res.json({ colors: [], isLoggedIn: false });
         }
@@ -2277,12 +2155,9 @@ app.get('/api/color-picker/history', async (req, res) => {
     }
 });
 
-app.post('/api/color-picker/history', async (req, res) => {
+app.post('/api/color-picker/history', authMiddleware, async (req, res) => {
     try {
-        const user = getColorPickerUser(req);
-        if (!user) {
-            return res.status(401).json({ error: 'Not authenticated' });
-        }
+        const user = req.user;
 
         const color = String(req.body?.color || '').trim().toUpperCase();
         if (!/^#[0-9A-F]{6}$/.test(color)) {

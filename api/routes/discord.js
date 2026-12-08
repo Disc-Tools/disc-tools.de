@@ -1,9 +1,8 @@
 const express = require('express');
 const axios = require('axios');
-const jwt = require('jsonwebtoken');
 const router = express.Router();
+const authMiddleware = require('../middleware/auth');
 
-const JWT_SECRET = process.env.JWT_SECRET;
 const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || null;
@@ -26,12 +25,8 @@ async function refreshDiscordToken(refreshToken) {
 }
 
 // --- User Guilds ---
-router.get('/user/guilds', async (req, res) => {
-    const token = req.cookies.token;
-    if (!token) return res.status(401).json({ error: 'Not authenticated' });
-
+router.get('/user/guilds', authMiddleware, async (req, res) => {
     try {
-        jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
         let accessToken = req.cookies.discord_at;
         if (!accessToken) {
             return res.status(401).json({ error: 'Session expired, please log in again' });

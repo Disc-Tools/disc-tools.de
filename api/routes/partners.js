@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
 const db = require('../db');
 const multer = require('multer');
 const path = require('path');
@@ -8,13 +7,13 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 
-const JWT_SECRET = process.env.JWT_SECRET;
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || null;
 const GUILD_ID = process.env.GUILD_ID || '1502369884322136326';
 
 const { discordFetch } = require('../utils/discord');
 
 const authMiddleware = require('../middleware/auth');
+const { resolveSession } = authMiddleware;
 
 const PARTNER_ROLE_ID = '1508659586339704883';
 const PARTNER_LOG_CHANNEL_ID = '1517825958575603743';
@@ -220,13 +219,12 @@ const ADMIN_ROLES = [
 ];
 
 async function checkAdmin(req, res, next) {
-    const token = req.cookies.token;
-    if (!token) return res.status(401).json({ error: 'Not authenticated' });
+    const session = await resolveSession(req);
+    if (!session.user) return res.status(401).json({ error: session.error });
+    const decoded = session.user;
+    req.user = decoded;
 
     try {
-        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-        req.user = decoded;
-
         if (!BOT_TOKEN) return res.status(503).json({ error: 'Bot not configured' });
 
         const member = await discordFetch(`https://discord.com/api/v10/guilds/${GUILD_ID}/members/${decoded.id}`, BOT_TOKEN, 'Bot ');
@@ -1136,14 +1134,13 @@ const partnerUpload = multer({
 });
 
 async function checkPartnerAccess(req, res, next) {
-    const token = req.cookies.token;
-    if (!token) return res.status(401).json({ error: 'Not authenticated' });
-
     try {
         const slug = req.params.slug;
         if (!SLUG_RE.test(slug)) return res.status(400).json({ error: 'Invalid slug format' });
 
-        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+        const session = await resolveSession(req);
+        if (!session.user) return res.status(401).json({ error: session.error });
+        const decoded = session.user;
         req.user = decoded;
 
         const partner = await db.query(

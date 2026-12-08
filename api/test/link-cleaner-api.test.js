@@ -15,6 +15,7 @@ test('serves the existing single and batch contracts over HTTP', async () => {
         require(name) {
             if (name === './link-cleaner') return require('../routes/link-cleaner');
             if (name === '../middleware/rateLimiter') return require('../middleware/rateLimiter');
+            if (name === '../middleware/auth') return { resolveSession: async () => ({}) };
             if (name === '../db') {
                 return { query: async (sql, params) => {
                     if (sql.includes('WITH used')) return { rowCount: 1 };
