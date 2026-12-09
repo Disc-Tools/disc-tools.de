@@ -47,9 +47,6 @@ app.use(helmet({
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
-const csrfMiddleware = require('./middleware/csrf');
-app.use(csrfMiddleware);
-
 // Rate limiting
 const rateLimitMiddleware = require('./middleware/rateLimiter');
 app.use(rateLimitMiddleware);
@@ -60,6 +57,10 @@ const { optionalAuth, resolveSession } = authMiddleware;
 // CORS
 const corsMiddleware = require('./middleware/cors');
 app.use(corsMiddleware);
+
+// CSRF protection for admin POST (Origin check)
+const csrfMiddleware = require('./middleware/csrf');
+app.use(csrfMiddleware);
 
 // VPN check (server-side enforcement)
 const vpnMiddleware = require('./middleware/vpnCheck');
