@@ -707,12 +707,12 @@ setInterval(async () => {
 
         let diskPercent = 0;
         try {
-            const { execSync } = require('child_process');
-            const df = execSync("df -h / | tail -1").toString().trim().split(/\s+/);
-            diskPercent = parseInt(df[4].replace('%', '')) || 0;
+            const stats = await fs.promises.statfs('/');
+            diskPercent = Math.round((1 - stats.bfree / stats.blocks) * 100);
         } catch (e) {}
 
-        const cpu = parseFloat(os.loadavg()[0].toFixed(2)) * 25;
+        const cpus = os.cpus().length || 4;
+        const cpu = Math.round((os.loadavg()[0] / cpus) * 100);
         const ram = Math.round((usedMem / totalMem) * 100);
 
         await db.query(
