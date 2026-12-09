@@ -19,9 +19,37 @@ const ADMIN_ROLES = ['1503064097040629891', '1503064197704061109', '154880304464
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// In production the api/ tree is the Pterodactyl volume root, so this resolves
+// to <volume>/uploads/gifs, which is also served publicly at /uploads/gifs.
 const UPLOADS_DIR = path.join(__dirname, '../uploads/gifs');
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const MAX_DIMENSION = 1920;
+const MAX_CONCURRENT_UPLOADS = 4;
+let activeUploads = 0;
+
+function limitConcurrentUploads(req, res, next) {
+    if (activeUploads >= MAX_CONCURRENT_UPLOADS) {
+        res.setHeader('Retry-After', '5');
+        return res.status(503).json({ error: 'Upload capacity reached, try again shortly' });
+    }
+
+    activeUploads++;
+    let released = false;
+    const release = () => {
+        if (released) return;
+        released = true;
+        activeUploads--;
+    };
+    res.on('finish', release);
+    res.on('close', release);
+    next();
+}
+
+function hasGifMagic(buffer) {
+    if (!Buffer.isBuffer(buffer) || buffer.length < 6) return false;
+    const header = buffer.subarray(0, 6).toString('ascii');
+    return header === 'GIF87a' || header === 'GIF89a';
+}
 
 const storage = multer.memoryStorage();
 
@@ -37,6 +65,10 @@ const upload = multer({
 });
 
 function internalAuth(req, res, next) {
+    if (!INTERNAL_SECRET) {
+        console.error('[GIFS] GIFS_INTERNAL_SECRET is not configured');
+        return res.status(503).json({ error: 'Internal uploads are disabled' });
+    }
     const auth = req.headers['authorization'];
     if (!auth || auth !== `Internal ${INTERNAL_SECRET}`) {
         return res.status(403).json({ error: 'Unauthorized' });
@@ -148,7 +180,7 @@ function calculateAge(birthday) {
 }
 
 // POST /api/gifs/upload
-router.post('/gifs/upload', auth, (req, res, next) => {
+router.post('/gifs/upload', auth, limitConcurrentUploads, (req, res, next) => {
     upload.single('file')(req, res, (err) => {
         if (err) {
             if (err instanceof multer.MulterError) {
@@ -171,8 +203,7 @@ router.post('/gifs/upload', auth, (req, res, next) => {
         }
 
         // Magic-bytes check before any disk write (prevent polyglot)
-        const header = req.file.buffer.slice(0, 6).toString();
-        if (!header.startsWith('GIF87a') && !header.startsWith('GIF89a')) {
+        if (!hasGifMagic(req.file.buffer)) {
             return res.status(400).json({ error: 'Invalid GIF file (magic bytes mismatch)' });
         }
 
@@ -256,7 +287,7 @@ const internalUpload = multer({
 });
 
 // POST /api/gifs/internal-upload (internal - used by bots)
-router.post('/gifs/internal-upload', internalAuth, internalUpload.single('file'), async (req, res) => {
+router.post('/gifs/internal-upload', internalAuth, limitConcurrentUploads, internalUpload.single('file'), async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
@@ -266,6 +297,10 @@ router.post('/gifs/internal-upload', internalAuth, internalUpload.single('file')
         const name = (req.body.name || '').trim();
         if (!name || name.length === 0 || name.length > 100) {
             return res.status(400).json({ error: 'Name is required (max 100 chars)' });
+        }
+
+        if (!hasGifMagic(req.file.buffer)) {
+            return res.status(400).json({ error: 'Invalid GIF file (magic bytes mismatch)' });
         }
 
         let dimensions;
