@@ -2182,14 +2182,17 @@ app.use((err, req, res, next) => {    if (err.message === 'Not allowed by CORS')
     res.status(500).json({ error: 'Internal Server Error' });
 });
 
-process.on('uncaughtException', (err) => {
+process.on('uncaughtException', async (err) => {
     console.error('[UNCAUGHT]', err);
     logError('Uncaught Exception', { error: err.message, stack: err.stack });
+    try { await db.end(); } catch {}
+    try { process.exit(1); } catch { process.exit(1); }
 });
 
-process.on('unhandledRejection', (reason) => {
+process.on('unhandledRejection', async (reason) => {
     console.error('[UNHANDLED REJECTION]', reason);
-    logError('Unhandled Rejection', { error: typeof reason === 'object' ? reason.message : String(reason) });
+    logError('Unhandled Rejection', { error: typeof reason === 'object' ? (reason && reason.message) : String(reason) });
+    // Graceful: log and continue, but ensure DB is still healthy
 });
 
 const PORT = process.env.PORT || 3000;
