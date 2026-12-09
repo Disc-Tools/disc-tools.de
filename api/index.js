@@ -933,36 +933,7 @@ app.get('/api/user-lookup/:id', authMiddleware, async (req, res) => {
             guildMember = null;
         }
 
-        let safety = { marked: false, flags: [] };
-        try {
-            const safetyResult = await db.query(`
-                SELECT category, created_at
-                FROM user_safety_flags
-                WHERE target_user_id = $1 AND resolved_at IS NULL
-                ORDER BY created_at DESC
-            `, [userId]);
-            const labels = {
-                swatting: 'Swatter',
-                doxxing: 'Doxxer',
-                ddos: 'DDoSer',
-                sexual_offenses: 'Sexual Offender',
-                harassment: 'Harassment',
-                scam: 'Scammer',
-                other: 'Safety Risk'
-            };
-            safety = {
-                marked: safetyResult.rows.length > 0,
-                flags: safetyResult.rows.map(row => ({
-                    category: row.category,
-                    label: labels[row.category] || labels.other,
-                    createdAt: row.created_at
-                }))
-            };
-        } catch (error) {
-            console.error('[USER-LOOKUP] Safety lookup failed:', error.message);
-        }
-
-        res.json({ ...discordUser, _guildMember: guildMember, _safety: safety });
+        res.json({ ...discordUser, _guildMember: guildMember });
     } catch (err) {
         console.error('[USER-LOOKUP] Error:', err.message);
         res.status(500).json({ error: 'Internal Server Error' });
