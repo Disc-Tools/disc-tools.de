@@ -203,12 +203,19 @@ router.post('/invite/bot/callback', async (req, res) => {
     try {
         const response = await axios.post('http://127.0.0.1:3005/api/invite/bot/callback', req.body, {
             headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
+                ...(req.headers.cookie ? { Cookie: req.headers.cookie } : {})
             },
             timeout: 10000
         });
+        if (response.headers['set-cookie']) {
+            res.setHeader('Set-Cookie', response.headers['set-cookie']);
+        }
         res.status(response.status).json(response.data);
     } catch (error) {
+        if (error.response?.headers['set-cookie']) {
+            res.setHeader('Set-Cookie', error.response.headers['set-cookie']);
+        }
         console.error('[API PROXY] Error forwarding callback to Disc-Tools bot:', error.message);
         if (error.code === 'ECONNREFUSED') {
             return res.status(502).json({
