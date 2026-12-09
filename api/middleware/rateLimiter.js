@@ -108,8 +108,11 @@ async function rateLimitMiddleware(req, res, next) {
 
     const rawIp = req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.ip;
     const ip = String(rawIp).split(',')[0].trim().replace(/^::ffff:/, '');
-    const config = getLimitConfig(req.path);
-    const mapKey = `ratelimit:${ip}:${req.path}`;
+    // Express routing is case-insensitive and ignores trailing slashes. Normalize
+    // before selecting a tier and bucket so /API/... cannot bypass a stricter cap.
+    const normalizedPath = req.path.toLowerCase().replace(/\/+$/, '') || '/';
+    const config = getLimitConfig(normalizedPath);
+    const mapKey = `ratelimit:${ip}:${normalizedPath}`;
 
     // Try Redis first if ready
     if (redisClient && redisReady) {
