@@ -944,7 +944,7 @@ router.get('/auth/spotify/callback', async (req, res) => {
     if (!state || !expectedState || state !== expectedState) {
         return res.status(403).send('Invalid OAuth state.');
     }
-    res.clearCookie('spotify_oauth_state');
+    res.clearCookie('spotify_oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
 
     const session = await resolveSession(req);
     if (!session.user) return res.status(401).send('Unauthorized connection attempt.');
