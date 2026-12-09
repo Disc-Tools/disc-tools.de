@@ -1925,7 +1925,18 @@ app.get('/api/collectibles/:id', async (req, res) => {
         } catch (err) {
             const status = err.response ? err.response.status : 502;
             if (status === 404) return res.status(404).json({ error: 'User not found' });
+            if (status === 429) {
+                const retryAfter = Number(err.response.data?.retry_after);
+                if (Number.isFinite(retryAfter)) {
+                    res.setHeader('Retry-After', String(Math.max(1, Math.ceil(retryAfter))));
+                }
+                return res.status(429).json({ error: 'Discord API rate limit' });
+            }
             console.error('[COLLECTIBLES] Discord API error:', err.message);
+            return res.status(502).json({ error: 'Failed to fetch user from Discord' });
+        }
+        if (!u || typeof u !== 'object' || typeof u.id !== 'string') {
+            console.error('[COLLECTIBLES] Discord API returned an invalid user response');
             return res.status(502).json({ error: 'Failed to fetch user from Discord' });
         }
 
