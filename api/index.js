@@ -1331,6 +1331,7 @@ app.get('/api/alt-lookup/eligibility', optionalAuth, async (req, res) => {
         isPremium = premium.rows.length > 0;
     } catch (e) {
         console.error('[ALT-LOOKUP-ELIGIBILITY] Premium check failed:', e.message);
+        return res.status(503).json({ eligible: false, isLoggedIn: true, isPremium: null, reason: 'premium_check_unavailable' });
     }
 
     res.json({ eligible: isPremium, isLoggedIn: true, isPremium: isPremium });
