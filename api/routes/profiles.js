@@ -739,13 +739,14 @@ router.post('/admin/linktree', checkTeamRole, async (req, res) => {
             }
         }
 
-        await db.query('BEGIN');
+        const client = await db.getClient();
         try {
-            await db.query(`DELETE FROM profile_links WHERE user_id = $1`, [req.user.id]);
+            await client.query('BEGIN');
+            await client.query(`DELETE FROM profile_links WHERE user_id = $1`, [req.user.id]);
 
             if (Array.isArray(links) && links.length > 0) {
                 for (const link of links) {
-                    await db.query(
+                    await client.query(
                         `INSERT INTO profile_links (id, user_id, platform, username, url, label, icon, position, type)
                          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
                         [
@@ -762,10 +763,12 @@ router.post('/admin/linktree', checkTeamRole, async (req, res) => {
                     );
                 }
             }
-            await db.query('COMMIT');
+            await client.query('COMMIT');
         } catch (e) {
-            await db.query('ROLLBACK');
+            try { await client.query('ROLLBACK'); } catch {}
             throw e;
+        } finally {
+            client.release();
         }
 
         // Remove stale folder when handle changed
