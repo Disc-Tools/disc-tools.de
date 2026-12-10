@@ -286,7 +286,7 @@ async function generateProfileHtml(profile, avatar, banner, links, music, teamMe
 </head>
   <body>
     <main class="profile-container" style="--accent: ${escapeHtml(profile.accent_color || '#5865F2')}">
-      <section class="profile-card layout-${profile.layout || 'centered'}">
+      <section class="profile-card layout-${escapeHtml(profile.layout || 'centered')}">
         <div class="profile-banner" style="${bannerStyle}"></div>
       <div class="profile-content">
         <div class="profile-header-flex">
@@ -795,7 +795,7 @@ router.post('/admin/linktree', checkTeamRole, async (req, res) => {
                     username: chosenUsername,
                     display_name: displayName || req.user.global_name || req.user.username,
                     bio: bio || '',
-                    layout: layout || 'centered',
+                    layout: ['centered', 'left', 'card'].includes(layout) ? layout : 'centered',
                     accent_color: accentColor || '#5865F2',
                     hobbies: Array.isArray(hobbies) ? hobbies : [],
                     verified_order: verifiedOrder || [],
@@ -1170,7 +1170,7 @@ async function regenerateAllTeamPages() {
             username: profile.username,
             display_name: profile.display_name,
             bio: profile.bio,
-            layout: profile.layout || 'centered',
+            layout: ['centered', 'left', 'card'].includes(profile.layout) ? profile.layout : 'centered',
             accent_color: profile.accent_color || '#5865F2',
             hobbies: profile.hobbies || [],
             verified_order: profile.verified_order || [],
