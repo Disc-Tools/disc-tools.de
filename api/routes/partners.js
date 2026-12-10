@@ -320,7 +320,7 @@ router.put('/api/user/partner', authMiddleware, async (req, res) => {
         if (existing.rows.length === 0) {
             return res.status(404).json({ error: 'No partner found for your account' });
         }
-        if (normalizedLogo && !resolvePartnerImagePath(normalizedLogo, existing.rows[0].slug)) {
+        if (normalizedLogo && !resolvePartnerImagePath(normalizedLogo, existing.rows[0])) {
             return res.status(400).json({ error: 'Logo must be an image uploaded for your partner' });
         }
 
@@ -1100,18 +1100,25 @@ fs.mkdirSync(PARTNER_UPLOADS_DIR, { recursive: true });
 
 const ALLOWED_MIMES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const MAX_IMAGE_SIZE = 1 * 1024 * 1024;
-const LOGO_PATH_RE = /^\/uploads\/partners\/[a-z0-9-]{2,32}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|gif|webp)$/;
+const LOGO_PATH_RE = /^\/uploads\/partners\/[A-Za-z0-9_-]{1,64}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|gif|webp)$/;
 
 const SLUG_RE = /^[a-z0-9-]{2,32}$/;
+const PARTNER_STORAGE_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-function resolvePartnerImagePath(storedPath, partnerSlug) {
-    if (typeof storedPath !== 'string' || !SLUG_RE.test(partnerSlug)) return null;
-    const prefix = `/uploads/partners/${partnerSlug}/`;
+function getPartnerStorageKey(partner) {
+    const id = String(partner?.id || '');
+    return PARTNER_STORAGE_RE.test(id) ? id : null;
+}
+
+function resolvePartnerImagePath(storedPath, partner) {
+    const storageKey = getPartnerStorageKey(partner);
+    if (!storageKey || typeof storedPath !== 'string') return null;
+    const prefix = `/uploads/partners/${storageKey}/`;
     if (!storedPath.startsWith(prefix)) return null;
     const filename = storedPath.slice(prefix.length);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|gif|webp)$/.test(filename)) return null;
     const uploadRoot = path.resolve(PARTNER_UPLOADS_DIR);
-    const partnerDir = path.join(uploadRoot, partnerSlug);
+    const partnerDir = path.join(uploadRoot, storageKey);
     const resolved = path.resolve(partnerDir, filename);
     if (!resolved.startsWith(partnerDir + path.sep)) return null;
     return resolved;
@@ -1217,9 +1224,14 @@ router.post('/api/admin/partner/manage/:slug/upload', checkPartnerAccess, partne
             return res.status(400).json({ error: 'Invalid slug format' });
         }
 
+        const storageKey = getPartnerStorageKey(req.partner);
+        if (!storageKey) {
+            return res.status(400).json({ error: 'Invalid partner id' });
+        }
+
         const uploadRoot = path.resolve(PARTNER_UPLOADS_DIR);
-        const uploadDir = path.resolve(uploadRoot, path.basename(partnerSlug));
-        if (uploadDir !== path.join(uploadRoot, partnerSlug)) {
+        const uploadDir = path.resolve(uploadRoot, storageKey);
+        if (uploadDir !== path.join(uploadRoot, storageKey)) {
             return res.status(400).json({ error: 'Invalid upload path' });
         }
 
@@ -1228,7 +1240,7 @@ router.post('/api/admin/partner/manage/:slug/upload', checkPartnerAccess, partne
         writtenPath = path.join(uploadDir, safeName);
         fs.writeFileSync(writtenPath, req.file.buffer);
 
-        const baseUrl = `/uploads/partners/${partnerSlug}/${safeName}`;
+        const baseUrl = `/uploads/partners/${storageKey}/${safeName}`;
 
         const type = req.body.type;
         if (type === 'logo' || type === 'background') {
@@ -1237,7 +1249,7 @@ router.post('/api/admin/partner/manage/:slug/upload', checkPartnerAccess, partne
                 [req.partner.id]
             );
             const oldPath = old.rows[0]?.[type];
-            const oldFilePath = resolvePartnerImagePath(oldPath, partnerSlug);
+            const oldFilePath = resolvePartnerImagePath(oldPath, req.partner);
             if (oldFilePath) {
                 try { fs.unlinkSync(oldFilePath); } catch {}
             }
@@ -1269,7 +1281,7 @@ router.post('/api/admin/partner/manage/:slug/upload/remove', checkPartnerAccess,
             [req.partner.id]
         );
         const oldPath = old.rows[0]?.[type];
-        const oldFilePath = resolvePartnerImagePath(oldPath, req.partner.slug);
+        const oldFilePath = resolvePartnerImagePath(oldPath, req.partner);
         if (oldFilePath) {
             try { fs.unlinkSync(oldFilePath); } catch {}
         }
