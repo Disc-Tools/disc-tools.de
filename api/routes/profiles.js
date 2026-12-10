@@ -180,6 +180,19 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+function safeHexColor(value, fallback = '#5865F2') {
+    return /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(String(value || '')) ? String(value) : fallback;
+}
+
+function safeBannerUrl(value) {
+    try {
+        const url = new URL(String(value));
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
 async function generateProfileHtml(profile, avatar, banner, links, music, teamMembers, avatarDecorationAsset, showAvatarDecoration, connections) {
     const resolvedAvatar = avatar || profile.avatar || '';
     const displayName = profile.display_name || profile.username || '';
@@ -266,13 +279,13 @@ async function generateProfileHtml(profile, avatar, banner, links, music, teamMe
         return `<a href="${escapeHtml(linkDisplay.url)}" target="_blank" rel="noopener noreferrer" class="profile-link"><i class="${escapeHtml(linkDisplay.iconClass)} profile-link-icon"></i><span class="profile-link-text"><span class="profile-link-title">${escapeHtml(linkDisplay.title)}</span>${linkDisplay.handler ? `<span class="profile-link-handle">${escapeHtml(linkDisplay.handler)}</span>` : ''}</span></a>`;
     }).join('\n');
 
-    const bannerStyle = banner
-        ? banner.startsWith('http')
-            ? `background-image:url('${escapeHtml(banner)}'); background-size:cover; background-position:center;`
-            : banner.startsWith('#')
-                ? `background:${escapeHtml(banner)};`
-                : `background:${escapeHtml(banner)};`
-        : 'background: linear-gradient(135deg, rgba(17,17,24,0.9), rgba(9,11,17,0.9));';
+    const bannerUrl = banner ? safeBannerUrl(banner) : null;
+    const bannerColor = banner && !bannerUrl ? safeHexColor(banner, null) : null;
+    const bannerStyle = bannerUrl
+        ? `background-image:url("${bannerUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"); background-size:cover; background-position:center;`
+        : bannerColor
+            ? `background:${bannerColor};`
+            : 'background: linear-gradient(135deg, rgba(17,17,24,0.9), rgba(9,11,17,0.9));';
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -285,7 +298,7 @@ async function generateProfileHtml(profile, avatar, banner, links, music, teamMe
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
   <body>
-    <main class="profile-container" style="--accent: ${escapeHtml(profile.accent_color || '#5865F2')}">
+    <main class="profile-container" style="--accent: ${safeHexColor(profile.accent_color)}">
       <section class="profile-card layout-${escapeHtml(profile.layout || 'centered')}">
         <div class="profile-banner" style="${bannerStyle}"></div>
       <div class="profile-content">
@@ -321,7 +334,7 @@ async function generateProfileHtml(profile, avatar, banner, links, music, teamMe
           <h3 class="team-members-title">Team Members</h3>
           <div class="team-members-grid">
             ${teamMembers.map(m => `
-              <a href="/team/${escapeHtml(m.username)}/" class="team-member-card" style="--member-accent: ${escapeHtml(m.accentColor || '#5865F2')}">
+              <a href="/team/${escapeHtml(m.username)}/" class="team-member-card" style="--member-accent: ${safeHexColor(m.accentColor)}">
                 <img src="${escapeHtml(m.avatar)}" alt="${escapeHtml(m.displayName)}" class="team-member-avatar" loading="lazy">
                 <div class="team-member-info">
                   <span class="team-member-name">${escapeHtml(m.displayName)}</span>
