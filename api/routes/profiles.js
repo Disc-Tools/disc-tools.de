@@ -300,7 +300,7 @@ async function generateProfileHtml(profile, avatar, banner, links, music, teamMe
   <body>
     <main class="profile-container" style="--accent: ${safeHexColor(profile.accent_color)}">
       <section class="profile-card layout-${escapeHtml(profile.layout || 'centered')}">
-        <div class="profile-banner" style="${bannerStyle}"></div>
+        <div class="profile-banner" style="${escapeHtml(bannerStyle)}"></div>
       <div class="profile-content">
         <div class="profile-header-flex">
           <div class="profile-avatar-section">
