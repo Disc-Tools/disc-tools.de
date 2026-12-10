@@ -770,39 +770,47 @@ router.post('/admin/linktree', checkTeamRole, async (req, res) => {
 
         const bannerForHtml = resolveBannerForHtml(banner, resolvedBanner);
 
-        // Always regenerate HTML (written to /team/ - nginx document root)
+        // Regenerate HTML only for public, activated profiles
         {
             const userFolder = getTeamPageDir(chosenUsername);
-            fs.mkdirSync(userFolder, { recursive: true });
+            const isPublicProfile = visibility === 'public' && oldActivated;
 
-            const linksForHtml = links ? links.map((l, i) => ({ ...l, position: i })) : [];
-            const musicData = {
-                spotify_embed: normalizeSpotifyEmbedUrl(music?.spotifyEmbed || ''),
-                soundcloud_embed: normalizeSoundcloudEmbedUrl(music?.soundcloudEmbed || ''),
-                currently_listening_enabled: !!music?.currentlyListeningEnabled,
-                spotify_refresh_token: oldRefreshToken
-            };
+            if (!isPublicProfile) {
+                if (fs.existsSync(userFolder)) {
+                    fs.rmSync(userFolder, { recursive: true, force: true });
+                }
+            } else {
+                fs.mkdirSync(userFolder, { recursive: true });
 
-            const profileForHtml = {
-                user_id: req.user.id,
-                username: chosenUsername,
-                display_name: displayName || req.user.global_name || req.user.username,
-                bio: bio || '',
-                layout: layout || 'centered',
-                accent_color: accentColor || '#5865F2',
-                hobbies: Array.isArray(hobbies) ? hobbies : [],
-                verified_order: verifiedOrder || [],
-                spotify_listening_layout: spotifyListeningLayout || 'card'
-            };
+                const linksForHtml = links ? links.map((l, i) => ({ ...l, position: i })) : [];
+                const musicData = {
+                    spotify_embed: normalizeSpotifyEmbedUrl(music?.spotifyEmbed || ''),
+                    soundcloud_embed: normalizeSoundcloudEmbedUrl(music?.soundcloudEmbed || ''),
+                    currently_listening_enabled: !!music?.currentlyListeningEnabled,
+                    spotify_refresh_token: oldRefreshToken
+                };
 
-            let teamMembers = [];
-            if (featured) {
-                teamMembers = await fetchFeaturedTeamMembers(req.user.id);
+                const profileForHtml = {
+                    user_id: req.user.id,
+                    username: chosenUsername,
+                    display_name: displayName || req.user.global_name || req.user.username,
+                    bio: bio || '',
+                    layout: layout || 'centered',
+                    accent_color: accentColor || '#5865F2',
+                    hobbies: Array.isArray(hobbies) ? hobbies : [],
+                    verified_order: verifiedOrder || [],
+                    spotify_listening_layout: spotifyListeningLayout || 'card'
+                };
+
+                let teamMembers = [];
+                if (featured) {
+                    teamMembers = await fetchFeaturedTeamMembers(req.user.id);
+                }
+
+                const connections = await fetchConnections(req.user.id);
+                const htmlContent = await generateProfileHtml(profileForHtml, resolvedAvatar, bannerForHtml, linksForHtml, musicData, teamMembers, avatarDecorationAsset, showAvatarDecoration !== false, connections);
+                fs.writeFileSync(path.join(userFolder, 'index.html'), htmlContent, 'utf8');
             }
-
-            const connections = await fetchConnections(req.user.id);
-            const htmlContent = await generateProfileHtml(profileForHtml, resolvedAvatar, bannerForHtml, linksForHtml, musicData, teamMembers, avatarDecorationAsset, showAvatarDecoration !== false, connections);
-            fs.writeFileSync(path.join(userFolder, 'index.html'), htmlContent, 'utf8');
         }
 
         res.json({ success: true });
@@ -1121,6 +1129,18 @@ async function fetchFeaturedTeamMembers(excludeUserId) {
 }
 
 async function regenerateAllTeamPages() {
+    const allProfiles = await db.query(
+        `SELECT username, visibility, activated FROM profiles`
+    );
+    for (const profile of allProfiles.rows) {
+        if (profile.visibility !== 'public' || !profile.activated) {
+            const folder = getTeamPageDir(profile.username);
+            if (fs.existsSync(folder)) {
+                fs.rmSync(folder, { recursive: true, force: true });
+            }
+        }
+    }
+
     const result = await db.query(
         `SELECT p.*, COALESCE(json_agg(pl) FILTER (WHERE pl.id IS NOT NULL), '[]') as links
          FROM profiles p

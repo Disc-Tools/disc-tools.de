@@ -314,11 +314,14 @@ router.put('/api/user/partner', authMiddleware, async (req, res) => {
         }
 
         const existing = await db.query(
-            `SELECT id FROM partners WHERE user_id = $1 AND status = 'active'`,
+            `SELECT id, slug FROM partners WHERE user_id = $1 AND status = 'active'`,
             [req.user.id]
         );
         if (existing.rows.length === 0) {
             return res.status(404).json({ error: 'No partner found for your account' });
+        }
+        if (normalizedLogo && !resolvePartnerImagePath(normalizedLogo, existing.rows[0].slug)) {
+            return res.status(400).json({ error: 'Logo must be an image uploaded for your partner' });
         }
 
         await db.query(
@@ -1101,6 +1104,19 @@ const LOGO_PATH_RE = /^\/uploads\/partners\/[a-z0-9-]{2,32}\/[0-9a-f]{8}-[0-9a-f
 
 const SLUG_RE = /^[a-z0-9-]{2,32}$/;
 
+function resolvePartnerImagePath(storedPath, partnerSlug) {
+    if (typeof storedPath !== 'string' || !SLUG_RE.test(partnerSlug)) return null;
+    const prefix = `/uploads/partners/${partnerSlug}/`;
+    if (!storedPath.startsWith(prefix)) return null;
+    const filename = storedPath.slice(prefix.length);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|gif|webp)$/.test(filename)) return null;
+    const uploadRoot = path.resolve(PARTNER_UPLOADS_DIR);
+    const partnerDir = path.join(uploadRoot, partnerSlug);
+    const resolved = path.resolve(partnerDir, filename);
+    if (!resolved.startsWith(partnerDir + path.sep)) return null;
+    return resolved;
+}
+
 function detectImageType(buffer) {
     if (!Buffer.isBuffer(buffer)) return null;
     const header = buffer.subarray(0, 12);
@@ -1221,8 +1237,9 @@ router.post('/api/admin/partner/manage/:slug/upload', checkPartnerAccess, partne
                 [req.partner.id]
             );
             const oldPath = old.rows[0]?.[type];
-            if (oldPath && oldPath.startsWith('/uploads/')) {
-                try { fs.unlinkSync(path.join(__dirname, '../..', oldPath)); } catch {}
+            const oldFilePath = resolvePartnerImagePath(oldPath, partnerSlug);
+            if (oldFilePath) {
+                try { fs.unlinkSync(oldFilePath); } catch {}
             }
             await db.query(
                 `UPDATE partners SET ${type} = $1 WHERE id = $2`,
@@ -1252,8 +1269,9 @@ router.post('/api/admin/partner/manage/:slug/upload/remove', checkPartnerAccess,
             [req.partner.id]
         );
         const oldPath = old.rows[0]?.[type];
-        if (oldPath && oldPath.startsWith('/uploads/')) {
-            try { fs.unlinkSync(path.join(__dirname, '../..', oldPath)); } catch {}
+        const oldFilePath = resolvePartnerImagePath(oldPath, req.partner.slug);
+        if (oldFilePath) {
+            try { fs.unlinkSync(oldFilePath); } catch {}
         }
 
         await db.query(
