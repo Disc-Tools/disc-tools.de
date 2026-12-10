@@ -35,17 +35,17 @@ function parseWebhookUrl(raw) {
 
     return {
         id: match[1],
-        token: match[2],
-        path: `/webhooks/${match[1]}/${match[2]}`
+        token: match[2]
     };
 }
 
-async function discordRequest(path, options) {
+async function discordRequest(webhook, options, wait = false) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const url = `${DISCORD_API}/webhooks/${encodeURIComponent(webhook.id)}/${encodeURIComponent(webhook.token)}${wait ? '?wait=true' : ''}`;
 
     try {
-        const response = await fetch(DISCORD_API + path, {
+        const response = await fetch(url, {
             ...options,
             signal: controller.signal,
             redirect: 'error',
@@ -106,7 +106,7 @@ router.post('/info', async (req, res) => {
     }
 
     try {
-        const { response, data } = await discordRequest(webhook.path, { method: 'GET' });
+        const { response, data } = await discordRequest(webhook, { method: 'GET' });
 
         if (!response.ok) {
             return res.status(response.status).json({ error: discordError(response.status, data) });
@@ -189,11 +189,11 @@ router.post('/send', async (req, res) => {
     if (tts) payload.tts = true;
 
     try {
-        const { response, data } = await discordRequest(webhook.path + '?wait=true', {
+        const { response, data } = await discordRequest(webhook, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
-        });
+        }, true);
 
         if (!response.ok) {
             const retryAfter = data && typeof data.retry_after === 'number'
@@ -229,7 +229,7 @@ router.post('/delete', async (req, res) => {
     }
 
     try {
-        const { response, data } = await discordRequest(webhook.path, { method: 'DELETE' });
+        const { response, data } = await discordRequest(webhook, { method: 'DELETE' });
 
         if (response.ok) {
             return res.json({ ok: true });

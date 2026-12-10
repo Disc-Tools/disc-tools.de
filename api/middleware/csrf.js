@@ -2,7 +2,7 @@ const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 
 
 function csrfMiddleware(req, res, next) {
     // Only check for state-changing methods on admin routes
-    if (req.path.startsWith('/api/admin') && ['POST','PUT','DELETE','PATCH'].includes(req.method)) {
+    if (String(req.path).toLowerCase().startsWith('/api/admin') && ['POST','PUT','DELETE','PATCH'].includes(req.method)) {
         const origin = req.headers.origin;
         if (!origin || !allowedOrigins.includes(origin)) {
             console.warn(`[CSRF] Blocked ${req.method} ${req.path} without valid Origin: ${origin}`);

@@ -22,6 +22,7 @@ function tokenIPList(body) {
 const express = require('express');
 const axios = require('axios');
 const jwt = require('jsonwebtoken');
+const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const { resolveSession } = require('../middleware/auth');
 
@@ -46,6 +47,16 @@ const db = require('../db');
 const developerSessions = require('../utils/developerSessions')(db);
 const { discordFetch } = require('../utils/discord');
 const { hashIP } = require('../utils/ip');
+
+const authRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 300,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: req => req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.ip,
+    validate: { keyGeneratorIpFallback: false }
+});
+router.use(authRateLimiter);
 
 async function isDeveloperBanned(userId) {
     const result = await db.query('SELECT 1 FROM blocked_users WHERE user_id = $1', [userId]);
@@ -80,7 +91,10 @@ function startLogin(req, res, developer = false) {
     });
     const state = crypto.randomBytes(16).toString('hex');
     res.cookie(developer ? DEVELOPER_STATE : 'oauth_state', state, {
-        ...DEVELOPER_COOKIE,
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
         ...(developer ? {} : { domain: cookieDomain }),
         maxAge: 10 * 60 * 1000
     });

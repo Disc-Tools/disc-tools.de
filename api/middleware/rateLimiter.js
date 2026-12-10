@@ -44,7 +44,6 @@ const PATH_LIMITS = [
     { paths: ['/api/auth/login', '/api/auth/callback', '/api/auth/logout'], max: 10, window: 60 * 1000 },
     { paths: ['/api/lookup', '/api/discord/guilds', '/api/discord/users'], max: 30, window: 60 * 1000 },
     { paths: ['/api/collectibles'], max: 10, window: 60 * 1000 },
-    { paths: ['/api/gifs'], max: 60, window: 60 * 1000 },
     { paths: ['/api/topgg/webhook'], max: 30, window: 60 * 1000 },
     { paths: ['/api/username-history'], max: 10, window: 60 * 1000 },
     { paths: ['/api/user-lookup'], max: 10, window: 60 * 1000 },

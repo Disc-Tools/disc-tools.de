@@ -75,7 +75,6 @@ const profilesRoutes = require('./routes/profiles');
 const verifyRoutes = require('./routes/verify');
 const proxyRoutes = require('./routes/proxy');
 const connectionsRoutes = require('./routes/connections');
-const gifsRoutes = require('./routes/gifs');
 const tiktokRoutes = require('./routes/tiktok');
 const linktreeRoutes = require('./routes/linktree');
 const snooperRoutes = require('./routes/snooper');
@@ -93,7 +92,6 @@ app.use('/', partnersRoutes);
 app.use('/api', profilesRoutes);
 app.use('/api', verifyRoutes);
 app.use('/api', connectionsRoutes);
-app.use('/api', gifsRoutes);
 app.use('/api', linktreeRoutes);
 app.use('/', snooperRoutes);
 app.use('/api', sessionsRoutes);
@@ -558,41 +556,6 @@ app.get('/api/user/check-beta', optionalAuth, async (req, res) => {
         `);
     } catch (e) {
         console.error('[STATS TABLE] Init failed:', e.message);
-    }
-    try {
-        await db.query(`
-            CREATE TABLE IF NOT EXISTS gifs (
-                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                user_id VARCHAR(20) NOT NULL,
-                storage_path TEXT NOT NULL,
-                original_name VARCHAR(255) NOT NULL,
-                name VARCHAR(100) NOT NULL,
-                uploader_name VARCHAR(32),
-                tags TEXT[] DEFAULT '{}',
-                nsfw BOOLEAN DEFAULT false,
-                file_size INTEGER NOT NULL,
-                width INTEGER,
-                height INTEGER,
-                moderation_status VARCHAR(20) DEFAULT 'pending',
-                moderated_by VARCHAR(20),
-                moderation_reason TEXT,
-                moderated_at TIMESTAMP,
-                moderation_message_id TEXT,
-                views INTEGER DEFAULT 0,
-                created_at TIMESTAMP DEFAULT NOW()
-            )
-        `);
-        await db.query(`
-            CREATE INDEX IF NOT EXISTS idx_gifs_user_id ON gifs(user_id)
-        `);
-        await db.query(`
-            CREATE INDEX IF NOT EXISTS idx_gifs_moderation ON gifs(moderation_status)
-        `);
-        await db.query(`
-            CREATE INDEX IF NOT EXISTS idx_gifs_created ON gifs(created_at DESC)
-        `);
-    } catch (e) {
-        console.error('[GIFS TABLE] Init failed:', e.message);
     }
     try {
         await db.query(`
