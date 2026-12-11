@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
+const { HOST_COOKIE, COOKIES, clearLegacyCookies } = require('../utils/cookies');
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -960,12 +961,7 @@ router.get('/auth/spotify', checkTeamRole, (req, res) => {
     }
 
     const state = crypto.randomBytes(24).toString('hex');
-    res.cookie('spotify_oauth_state', state, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
-        maxAge: 10 * 60 * 1000
-    });
+    res.cookie(COOKIES.spotifyState, state, { ...HOST_COOKIE, maxAge: 10 * 60 * 1000 });
     const scope = 'user-read-currently-playing user-read-playback-state user-top-read';
     const spotifyAuthUrl = `https://accounts.spotify.com/authorize?response_type=code&client_id=${SPOTIFY_CLIENT_ID}&scope=${encodeURIComponent(scope)}&redirect_uri=${encodeURIComponent(SPOTIFY_REDIRECT_URI)}&state=${state}&prompt=consent`;
 
@@ -982,11 +978,12 @@ router.get('/auth/spotify/callback', async (req, res) => {
         return res.status(400).send('No code provided');
     }
 
-    const expectedState = req.cookies.spotify_oauth_state;
+    const expectedState = req.cookies[COOKIES.spotifyState];
     if (!state || !expectedState || state !== expectedState) {
         return res.status(403).send('Invalid OAuth state.');
     }
-    res.clearCookie('spotify_oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
+    res.clearCookie(COOKIES.spotifyState, HOST_COOKIE);
+    clearLegacyCookies(res, ['spotify_oauth_state']);
 
     const session = await resolveSession(req);
     if (!session.user) return res.status(401).send('Unauthorized connection attempt.');

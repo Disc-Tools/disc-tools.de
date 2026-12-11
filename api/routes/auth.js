@@ -48,6 +48,7 @@ const developerSessions = require('../utils/developerSessions')(db);
 const { discordFetch } = require('../utils/discord');
 const { hashIP } = require('../utils/ip');
 const { getClientIp, getRateLimitKey } = require('../utils/clientIp');
+const { HOST_COOKIE, COOKIES, clearLegacyCookies, clearAuthCookies } = require('../utils/cookies');
 
 const authRateLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -82,18 +83,13 @@ function startLogin(req, res, developer = false) {
     }
     if (developer && req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
     const redirectUri = developer ? DEVELOPER_REDIRECT_URI : REDIRECT_URI;
-    if (!developer) res.cookie('redirect_to', redirect, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
+    if (!developer) res.cookie(COOKIES.redirectTo, redirect, {
+        ...HOST_COOKIE,
         maxAge: 10 * 60 * 1000
     });
     const state = crypto.randomBytes(16).toString('hex');
-    res.cookie(developer ? DEVELOPER_STATE : 'oauth_state', state, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
-        path: '/',
+    res.cookie(developer ? DEVELOPER_STATE : COOKIES.oauthState, state, {
+        ...HOST_COOKIE,
         maxAge: 10 * 60 * 1000
     });
     const scope = developer ? 'identify%20email%20guilds.join' : 'identify%20email%20guilds%20guilds.join%20connections';
@@ -133,7 +129,7 @@ async function joinDiscToolsGuild(userId, accessToken) {
 async function handleAuthCallback(req, res, developer = false) {
     res.set('Cache-Control', 'no-store');
     if (developer && req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
-    const stateCookie = developer ? DEVELOPER_STATE : 'oauth_state';
+    const stateCookie = developer ? DEVELOPER_STATE : COOKIES.oauthState;
     const redirectUri = developer ? DEVELOPER_REDIRECT_URI : REDIRECT_URI;
     const code = req.query.code;
     if (!code) return res.status(400).send('No code provided');
@@ -143,8 +139,8 @@ async function handleAuthCallback(req, res, developer = false) {
     if (!expectedState || !receivedState || expectedState !== receivedState) {
         return res.status(403).send('Invalid state parameter – possible CSRF attack.');
     }
-    res.clearCookie(stateCookie, DEVELOPER_COOKIE);
-    if (!developer) res.clearCookie(stateCookie, { ...DEVELOPER_COOKIE, domain: '.disc-tools.de' });
+    res.clearCookie(stateCookie, HOST_COOKIE);
+    if (!developer) clearLegacyCookies(res, ['oauth_state', 'redirect_to']);
 
     try {
         const tokenResponse = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -213,27 +209,13 @@ async function handleAuthCallback(req, res, developer = false) {
             auth_time: authTime
         }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
 
-        const cookieOptions = {
-            httpOnly: true,
-            secure: true,
-            sameSite: 'lax',
-            maxAge: 7 * 24 * 60 * 60 * 1000
-        };
-        const strictCookieOptions = {
-            httpOnly: true,
-            secure: true,
-            sameSite: 'lax',
-            maxAge: 7 * 24 * 60 * 60 * 1000
-        };
+        const cookieOptions = { ...HOST_COOKIE, maxAge: 7 * 24 * 60 * 60 * 1000 };
+        const strictCookieOptions = { ...HOST_COOKIE, maxAge: 7 * 24 * 60 * 60 * 1000 };
 
-        if (!developer) {
-            for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
-                res.clearCookie(name, {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: '.disc-tools.de'});
-            }
-        }
-        res.cookie('token', token, strictCookieOptions);
-        res.cookie('discord_at', accessToken, cookieOptions);
-        res.cookie('discord_refresh', refreshToken, cookieOptions);
+        if (!developer) clearLegacyCookies(res);
+        res.cookie(COOKIES.token, token, strictCookieOptions);
+        res.cookie(COOKIES.discordAt, accessToken, cookieOptions);
+        res.cookie(COOKIES.discordRefresh, refreshToken, cookieOptions);
 
         // Track session
         const sessionId = crypto.randomUUID();
@@ -245,18 +227,18 @@ async function handleAuthCallback(req, res, developer = false) {
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
                 [u.id, u.username, u.global_name, u.avatar, sessionId, req.headers['user-agent'] || null, refreshToken, ipHash]
             );
-            res.cookie('session_id', sessionId, strictCookieOptions);
+            res.cookie(COOKIES.sessionId, sessionId, strictCookieOptions);
         } catch (e) {
             console.error('[AUTH] Session tracking failed:', e.message);
         }
-        const rawRedirect = req.cookies.redirect_to || '/';
+        const rawRedirect = req.cookies[COOKIES.redirectTo] || '/';
         let redirectTo = '/';
         if (typeof rawRedirect === 'string' && rawRedirect.length < 800) {
             if (rawRedirect.startsWith('/') && !rawRedirect.includes('//')) redirectTo = rawRedirect;
             else if (/^https:\/\/(partner\.disc-tools\.de|disc-tools\.de|www\.disc-tools\.de|admin\.disc-tools\.de|dash\.disc-tools\.de)(\/|$)/.test(rawRedirect)) redirectTo = rawRedirect;
         }
-        res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
-        res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: '.disc-tools.de'});
+        res.clearCookie(COOKIES.redirectTo, HOST_COOKIE);
+        clearLegacyCookies(res, ['redirect_to']);
         // Prevent open redirect to external domain – already validated
         res.redirect(redirectTo);
     } catch (error) {
@@ -792,8 +774,8 @@ router.post('/developer-logout', async (req, res) => {
 
 // --- Get Current User ---
 router.get('/me', rateLimitMiddleware, async (req, res) => {
-    const token = req.cookies.token;
-    const sessionId = req.cookies.session_id;
+    const token = req.cookies[COOKIES.token];
+    const sessionId = req.cookies[COOKIES.sessionId];
     if (!token) return res.json({ authenticated: false });
     if (!sessionId) return res.status(401).json({ authenticated: false });
 
@@ -820,8 +802,8 @@ router.get('/me', rateLimitMiddleware, async (req, res) => {
 
 // --- Fresh user data from Discord (Nitro detection etc.) ---
 router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
-    const token = req.cookies.token;
-    const sessionId = req.cookies.session_id;
+    const token = req.cookies[COOKIES.token];
+    const sessionId = req.cookies[COOKIES.sessionId];
     if (!token) return res.json({ authenticated: false });
     if (!sessionId) return res.status(401).json({ authenticated: false });
 
@@ -848,7 +830,7 @@ router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
         }
 
         const fresh = { ...decoded };
-        const at = req.cookies.discord_at;
+        const at = req.cookies[COOKIES.discordAt];
 
         if (at) {
             try {
@@ -945,10 +927,8 @@ router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
         // Update JWT cookie with fresh data
         const { accessToken, iat, exp, guild_role_data, profile_badges, ...safeUser } = fresh;
         const newToken = jwt.sign({ ...safeUser, auth_time: authTime }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
-        res.cookie('token', newToken, {
-            httpOnly: true,
-            secure: true,
-            sameSite: 'lax',
+        res.cookie(COOKIES.token, newToken, {
+            ...HOST_COOKIE,
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
         res.json({ authenticated: true, user: safeUser });
@@ -959,35 +939,25 @@ router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
 
 // --- Logout (POST - used by dashboard frontend) ---
 router.post('/logout', async (req, res) => {
-    const sid = req.cookies.session_id;
+    const sid = req.cookies[COOKIES.sessionId];
     if (sid) {
         try {
             await db.query(`UPDATE admin_sessions SET revoked = true WHERE session_id = $1`, [sid]);
         } catch (e) {}
     }
-    const domain = '.disc-tools.de';
-    const cookieOptions = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
-    for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
-        res.clearCookie(name, {...cookieOptions, domain});
-        res.clearCookie(name, cookieOptions);
-    }
+    clearAuthCookies(res);
     res.json({ success: true });
 });
 
 // --- Logout ---
 router.get('/logout', async (req, res) => {
-    const sid = req.cookies.session_id;
+    const sid = req.cookies[COOKIES.sessionId];
     if (sid) {
         try {
             await db.query(`UPDATE admin_sessions SET revoked = true WHERE session_id = $1`, [sid]);
         } catch (e) {}
     }
-    const domain = '.disc-tools.de';
-    const cookieOptions = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
-    for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
-        res.clearCookie(name, {...cookieOptions, domain});
-        res.clearCookie(name, cookieOptions);
-    }
+    clearAuthCookies(res);
     res.redirect('/');
 });
 
@@ -1000,7 +970,7 @@ router.get('/guild-profile', async (req, res) => {
     try {
         const result = { ok: true, guild_nick: null, guild_roles: [], guild_role_data: [], profile_badges: [] };
 
-        const at = req.cookies.discord_at;
+        const at = req.cookies[COOKIES.discordAt];
         if (at) {
             try {
                 const profileRes = await axios.get(`https://discord.com/api/v9/users/${decoded.id}/profile`, {

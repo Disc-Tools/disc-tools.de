@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const { COOKIES } = require('./utils/cookies');
 
 dotenv.config();
 
@@ -1335,7 +1336,7 @@ app.get('/api/alt-lookup/:id', authMiddleware, async (req, res) => {
 
         const data = Object.assign({}, discordUser);
 
-        const at = req.cookies.discord_at;
+        const at = req.cookies[COOKIES.discordAt];
         if (at) {
             try {
                 if (user.id === userId) {

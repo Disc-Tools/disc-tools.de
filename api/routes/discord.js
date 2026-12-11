@@ -12,6 +12,7 @@ const { discordFetch, apiCache } = require('../utils/discord');
 const { hashIP, hashIPLegacy } = require('../utils/ip');
 const db = require('../db');
 const { getClientIp, getIpPrefix } = require('../utils/clientIp');
+const { HOST_COOKIE, COOKIES } = require('../utils/cookies');
 
 async function refreshDiscordToken(refreshToken) {
     const r = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -28,7 +29,7 @@ async function refreshDiscordToken(refreshToken) {
 // --- User Guilds ---
 router.get('/user/guilds', authMiddleware, async (req, res) => {
     try {
-        let accessToken = req.cookies.discord_at;
+        let accessToken = req.cookies[COOKIES.discordAt];
         if (!accessToken) {
             return res.status(401).json({ error: 'Session expired, please log in again' });
         }
@@ -39,17 +40,14 @@ router.get('/user/guilds', authMiddleware, async (req, res) => {
         } catch (fetchErr) {
             if (fetchErr.response?.status !== 401) throw fetchErr;
 
-            const refreshToken = req.cookies.discord_refresh;
+            const refreshToken = req.cookies[COOKIES.discordRefresh];
             if (!refreshToken) throw fetchErr;
 
             const fresh = await refreshDiscordToken(refreshToken);
-            const cookieOptions = {
-                httpOnly: true, secure: true, sameSite: 'lax',
-                maxAge: 7 * 24 * 60 * 60 * 1000
-            };
-            res.cookie('discord_at', fresh.access_token, cookieOptions);
+            const cookieOptions = { ...HOST_COOKIE, maxAge: 7 * 24 * 60 * 60 * 1000 };
+            res.cookie(COOKIES.discordAt, fresh.access_token, cookieOptions);
             if (fresh.refresh_token) {
-                res.cookie('discord_refresh', fresh.refresh_token, cookieOptions);
+                res.cookie(COOKIES.discordRefresh, fresh.refresh_token, cookieOptions);
             }
             const guilds = await discordFetch('https://discord.com/api/v10/users/@me/guilds', fresh.access_token, 'Bearer ');
             res.json(guilds);
