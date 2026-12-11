@@ -1,12 +1,10 @@
-const { isIP } = require('node:net');
+const getClientIp = require('../utils/clientIp');
 
 const developerLimits = new Map();
 const DEVELOPER_WINDOW = 60_000;
 
 function rateLimitDeveloperStatus(req, res, next) {
-    const peer = req.socket.remoteAddress.replace(/^::ffff:/, '');
-    const realIP = req.headers['x-real-ip'];
-    const ip = (peer === '127.0.0.1' || peer === '::1') && isIP(realIP) ? realIP : peer;
+    const ip = getClientIp(req);
     const retryAfter = takeDeveloperRequest(`ip:${ip}:status`, 60, true);
     return retryAfter ? sendDeveloperLimit(res, retryAfter) : next();
 }
@@ -42,11 +40,11 @@ const MAX_REQUESTS = 120;
 
 const PATH_LIMITS = [
     { tier: 'auth', paths: ['/api/auth/login', '/api/auth/callback', '/api/auth/logout'], max: 10, window: 60 * 1000 },
-    { tier: 'lookup', paths: ['/api/lookup', '/api/discord/guilds', '/api/discord/users'], max: 30, window: 60 * 1000 },
+    { tier: 'lookup', paths: ['/api/guilds', '/api/users', '/api/security'], max: 30, window: 60 * 1000 },
     { tier: 'collectibles', paths: ['/api/collectibles'], max: 10, window: 60 * 1000 },
     { tier: 'topgg', paths: ['/api/topgg/webhook'], max: 30, window: 60 * 1000 },
     { tier: 'username-history', paths: ['/api/username-history'], max: 10, window: 60 * 1000 },
-    { tier: 'user-lookup', paths: ['/api/user-lookup'], max: 10, window: 60 * 1000 },
+    { tier: 'user-lookup', paths: ['/api/user-lookup', '/api/server-lookup', '/api/invite-lookup', '/api/alt-lookup', '/api/fake-lookup'], max: 10, window: 60 * 1000 },
     { tier: 'webhook-manager', paths: ['/api/webhook-manager'], max: 20, window: 60 * 1000 },
 ];
 
@@ -127,8 +125,7 @@ async function rateLimitMiddleware(req, res, next) {
         if (path === '/api/auth/developer-status') return rateLimitDeveloperStatus(req, res, next);
     }
 
-    const rawIp = req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.ip;
-    const ip = String(rawIp).split(',')[0].trim().replace(/^::ffff:/, '');
+    const ip = getClientIp(req);
     // Express routing is case-insensitive and ignores trailing slashes. Normalize
     // before selecting a tier and bucket so /API/... cannot bypass a stricter cap.
     const normalizedPath = req.path.toLowerCase().replace(/\/+$/, '') || '/';

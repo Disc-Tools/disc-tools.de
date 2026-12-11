@@ -44,6 +44,7 @@ router.get('/user/guilds', authMiddleware, async (req, res) => {
             const fresh = await refreshDiscordToken(refreshToken);
             const cookieOptions = {
                 httpOnly: true, secure: true, sameSite: 'lax',
+                domain: '.disc-tools.de',
                 maxAge: 7 * 24 * 60 * 60 * 1000
             };
             res.cookie('discord_at', fresh.access_token, cookieOptions);

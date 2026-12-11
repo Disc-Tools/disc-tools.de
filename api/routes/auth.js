@@ -47,13 +47,14 @@ const db = require('../db');
 const developerSessions = require('../utils/developerSessions')(db);
 const { discordFetch } = require('../utils/discord');
 const { hashIP } = require('../utils/ip');
+const getClientIp = require('../utils/clientIp');
 
 const authRateLimiter = rateLimit({
     windowMs: 60 * 1000,
     limit: 300,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    keyGenerator: req => req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.ip,
+    keyGenerator: req => getClientIp(req),
     validate: { keyGeneratorIpFallback: false }
 });
 router.use(authRateLimiter);
@@ -965,12 +966,11 @@ router.post('/logout', async (req, res) => {
         } catch (e) {}
     }
     const domain = '.disc-tools.de';
-    res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    const cookieOptions = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
+    for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
+        res.clearCookie(name, {...cookieOptions, domain});
+        res.clearCookie(name, cookieOptions);
+    }
     res.json({ success: true });
 });
 
@@ -983,12 +983,11 @@ router.get('/logout', async (req, res) => {
         } catch (e) {}
     }
     const domain = '.disc-tools.de';
-    res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    const cookieOptions = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
+    for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
+        res.clearCookie(name, {...cookieOptions, domain});
+        res.clearCookie(name, cookieOptions);
+    }
     res.redirect('/');
 });
 

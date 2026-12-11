@@ -38,10 +38,16 @@ router.delete('/sessions/:id', auth, async (req, res) => {
         }
         if (req.cookies.session_id === result.rows[0].session_id) {
             const cookieDomain = '.disc-tools.de';
-            res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'strict', path:'/', domain: cookieDomain});
-            res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: cookieDomain});
-            res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: cookieDomain});
-            res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'strict', path:'/', domain: cookieDomain});
+            const sessionCookie = {httpOnly:true, secure:true, sameSite:'strict', path:'/'};
+            const discordCookie = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
+            for (const name of ['token', 'session_id']) {
+                res.clearCookie(name, {...sessionCookie, domain: cookieDomain});
+                res.clearCookie(name, sessionCookie);
+            }
+            for (const name of ['discord_at', 'discord_refresh']) {
+                res.clearCookie(name, {...discordCookie, domain: cookieDomain});
+                res.clearCookie(name, discordCookie);
+            }
         }
         res.json({ success: true });
     } catch (e) {
