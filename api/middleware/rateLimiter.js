@@ -1,11 +1,10 @@
-const getClientIp = require('../utils/clientIp');
+const { getClientIp, getRateLimitKey } = require('../utils/clientIp');
 
 const developerLimits = new Map();
 const DEVELOPER_WINDOW = 60_000;
 
 function rateLimitDeveloperStatus(req, res, next) {
-    const ip = getClientIp(req);
-    const retryAfter = takeDeveloperRequest(`ip:${ip}:status`, 60, true);
+    const retryAfter = takeDeveloperRequest(`ip:${getRateLimitKey(req)}:status`, 60, true);
     return retryAfter ? sendDeveloperLimit(res, retryAfter) : next();
 }
 
@@ -126,11 +125,12 @@ async function rateLimitMiddleware(req, res, next) {
     }
 
     const ip = getClientIp(req);
+    const rateLimitIp = getRateLimitKey(req);
     // Express routing is case-insensitive and ignores trailing slashes. Normalize
     // before selecting a tier and bucket so /API/... cannot bypass a stricter cap.
     const normalizedPath = req.path.toLowerCase().replace(/\/+$/, '') || '/';
     const config = getLimitConfig(normalizedPath);
-    const mapKey = `ratelimit:${ip}:${config.tier}`;
+    const mapKey = `ratelimit:${rateLimitIp}:${config.tier}`;
     const MAX_MEMORY_BUCKETS = 10000;
 
     const now = Date.now();

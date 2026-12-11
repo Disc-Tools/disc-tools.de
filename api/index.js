@@ -98,13 +98,6 @@ app.use('/api', sessionsRoutes);
 app.use('/api/webhook-manager', webhookManagerRoutes);
 app.use('/api', userSafetyRoutes);
 
-function getClientIp(req) {
-    let ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
-    if (typeof ip === 'string' && ip.includes(',')) ip = ip.split(',')[0].trim();
-    if (ip.startsWith('::ffff:')) ip = ip.split(':').pop();
-    return ip;
-}
-
 // --- Team Endpoint ---
 const db = require('./db');
 const { discordFetch } = require('./utils/discord');

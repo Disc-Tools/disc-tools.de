@@ -11,6 +11,7 @@ const GUILD_ID = process.env.GUILD_ID || '1502369884322136326';
 const { discordFetch, apiCache } = require('../utils/discord');
 const { hashIP, hashIPLegacy } = require('../utils/ip');
 const db = require('../db');
+const { getClientIp } = require('../utils/clientIp');
 
 async function refreshDiscordToken(refreshToken) {
     const r = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -126,7 +127,7 @@ router.get('/users/:id', async (req, res) => {
 
 // --- VPN Check ---
 router.get('/security/vpn-check', async (req, res) => {
-    let ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
+    let ip = getClientIp(req);
 
     // Sanitize IPv4 mapped IPv6
     if (ip.startsWith('::ffff:')) ip = ip.split(':').pop();
@@ -171,7 +172,7 @@ router.get('/security/vpn-check', async (req, res) => {
 
 // --- Ban Check ---
 router.get('/security/ban-check', async (req, res) => {
-    let ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
+    let ip = getClientIp(req);
     if (typeof ip === 'string' && ip.includes(',')) ip = ip.split(',')[0].trim();
     if (ip.startsWith('::ffff:')) ip = ip.split(':').pop();
 

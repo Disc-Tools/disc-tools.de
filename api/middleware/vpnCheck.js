@@ -1,6 +1,7 @@
 const axios = require('axios');
 const db = require('../db');
 const { hashIP, hashIPLegacy } = require('../utils/ip');
+const { getClientIp } = require('../utils/clientIp');
 const { resolveSession } = require('./auth');
 
 const vpnCache = new Map();
@@ -32,12 +33,6 @@ const EXCLUDED_PATHS = [
 
 function isExcluded(path) {
     return EXCLUDED_PATHS.some(p => path === p || path.startsWith(p + '/'));
-}
-
-function getClientIp(req) {
-    const rawIp = req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
-    const ip = String(rawIp).split(',')[0].trim().replace(/^::ffff:/, '');
-    return ip;
 }
 
 // Strict IP chars only (blocks query/path injection into the proxycheck URL).

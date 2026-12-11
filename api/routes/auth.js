@@ -47,14 +47,14 @@ const db = require('../db');
 const developerSessions = require('../utils/developerSessions')(db);
 const { discordFetch } = require('../utils/discord');
 const { hashIP } = require('../utils/ip');
-const getClientIp = require('../utils/clientIp');
+const { getClientIp, getRateLimitKey } = require('../utils/clientIp');
 
 const authRateLimiter = rateLimit({
     windowMs: 60 * 1000,
     limit: 300,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    keyGenerator: req => getClientIp(req),
+    keyGenerator: req => getRateLimitKey(req),
     validate: { keyGeneratorIpFallback: false }
 });
 router.use(authRateLimiter);
@@ -237,7 +237,7 @@ async function handleAuthCallback(req, res, developer = false) {
 
         // Track session
         const sessionId = crypto.randomUUID();
-        const ip = (req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip || '').replace(/^::ffff:/, '').split(',')[0].trim();
+        const ip = getClientIp(req);
         const ipHash = hashIP(ip);
         try {
             await db.query(
