@@ -96,6 +96,8 @@
     // once -- the same state a reload would push in, without reloading.
     function pushAdsWhenGoogleConsentReady() {
         let settled = false;
+        let sawMessage = false;
+        const started = Date.now();
         const pushOnce = () => {
             if (settled) return;
             settled = true;
@@ -111,31 +113,36 @@
             // consent or not -- AdSense itself decides personalized vs
             // limited/no ads from the TC string; we just request fill.
             // 'cmpuishown': message is up, keep waiting.
+            if (tcData.eventStatus === 'cmpuishown') sawMessage = true;
             if (tcData.gdprApplies === false
                 || tcData.eventStatus === 'tcloaded'
                 || tcData.eventStatus === 'useractioncomplete') {
                 pushOnce();
             }
         };
-        try {
-            if (typeof window.__tcfapi === 'function') {
-                window.__tcfapi('addEventListener', 2, onTcData);
-            }
-        } catch {
-            // Polling below still applies.
-        }
-        // Fallback in case the TCF listener never fires (stub/blocked):
-        // poll getTCData. Only a settled status pushes, never while the
-        // message is shown. Gives up after 2 minutes, so a visitor who
-        // ignores the message just gets no ads this pageview -- and there
-        // is no reload, so no reload loop is possible.
-        const started = Date.now();
-        const poll = () => {
+        // Root cause of the no-fill bug: waitForGoogleCmp() can resolve via
+        // the googlefcPresent iframe / window.googlefc BEFORE window.__tcfapi
+        // exists, so a one-shot addEventListener registration was silently
+        // skipped -- and Google's CMP answers getTCData with success=false,
+        // so polling that never pushed either. Slots stayed hidden forever.
+        // Fix: keep (re-)registering the listener until settled. Registering
+        // after the CMP has loaded immediately reports the current status,
+        // so a late registration still catches tcloaded/useractioncomplete.
+        // A ping poll is a second signal: message visible -> hidden means
+        // the visitor answered. (Google's ping callback passes no success
+        // flag, so only the data is checked.)
+        const tick = () => {
             if (settled || adsPushed) return;
             if (Date.now() - started > 120000) return;
             try {
                 if (typeof window.__tcfapi === 'function') {
-                    window.__tcfapi('getTCData', 2, onTcData);
+                    window.__tcfapi('addEventListener', 2, onTcData);
+                    window.__tcfapi('ping', 2, data => {
+                        if (!data) return;
+                        if (data.gdprApplies === false) pushOnce();
+                        else if (data.displayStatus === 'visible') sawMessage = true;
+                        else if (sawMessage && data.cmpLoaded && data.displayStatus === 'hidden') pushOnce();
+                    });
                 } else if (!googleCmpPresent()) {
                     // CMP vanished (blocked after load): own-banner gate.
                     adsMode = 'own';
@@ -143,11 +150,11 @@
                     return;
                 }
             } catch {
-                // Keep polling.
+                // Keep trying until the deadline.
             }
-            if (!settled) setTimeout(poll, 500);
+            if (!settled) setTimeout(tick, 1000);
         };
-        setTimeout(poll, 500);
+        tick();
     }
 
     async function startAds() {
