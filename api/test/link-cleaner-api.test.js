@@ -26,6 +26,7 @@ test('serves the existing single and batch contracts over HTTP', async () => {
                     return { rows: [{ user_id: 'test-user', token_id: params[0], premium: true }] };
                 } };
             }
+            if (name === '../utils/clientIp') return require('../utils/clientIp');
             if (name === '../utils/developerSessions') return () => ({});
             if (name === '../utils/developerRestrictions') return () => ({
                 activeBlock: async (userId, tokenId) => blockedTokens.has(tokenId) ? 55 : null,

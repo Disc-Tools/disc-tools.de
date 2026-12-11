@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { getClientIp } = require('../utils/clientIp');
 
 (async () => {
     try {
@@ -68,13 +69,6 @@ function getFingerprint(req) {
         req.headers['sec-ch-ua-platform'] || ''
     ].join('|');
     return crypto.createHash('sha256').update(parts).digest('hex');
-}
-
-function getClientIp(req) {
-    return req.headers['cf-connecting-ip']
-        || (req.headers['x-forwarded-for'] || '').split(',')[0].trim()
-        || req.headers['x-real-ip']
-        || req.ip;
 }
 
 const PAGE = `<!DOCTYPE html>

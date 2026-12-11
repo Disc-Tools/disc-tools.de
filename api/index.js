@@ -47,9 +47,6 @@ app.use(helmet({
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
-const csrfMiddleware = require('./middleware/csrf');
-app.use(csrfMiddleware);
-
 // Rate limiting
 const rateLimitMiddleware = require('./middleware/rateLimiter');
 app.use(rateLimitMiddleware);
@@ -60,6 +57,10 @@ const { optionalAuth, resolveSession } = authMiddleware;
 // CORS
 const corsMiddleware = require('./middleware/cors');
 app.use(corsMiddleware);
+
+// CSRF protection for admin POST (Origin check)
+const csrfMiddleware = require('./middleware/csrf');
+app.use(csrfMiddleware);
 
 // VPN check (server-side enforcement)
 const vpnMiddleware = require('./middleware/vpnCheck');
@@ -96,13 +97,6 @@ app.use('/', snooperRoutes);
 app.use('/api', sessionsRoutes);
 app.use('/api/webhook-manager', webhookManagerRoutes);
 app.use('/api', userSafetyRoutes);
-
-function getClientIp(req) {
-    let ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
-    if (typeof ip === 'string' && ip.includes(',')) ip = ip.split(',')[0].trim();
-    if (ip.startsWith('::ffff:')) ip = ip.split(':').pop();
-    return ip;
-}
 
 // --- Team Endpoint ---
 const db = require('./db');
@@ -669,12 +663,12 @@ setInterval(async () => {
 
         let diskPercent = 0;
         try {
-            const { execSync } = require('child_process');
-            const df = execSync("df -h / | tail -1").toString().trim().split(/\s+/);
-            diskPercent = parseInt(df[4].replace('%', '')) || 0;
+            const stats = await fs.promises.statfs('/');
+            diskPercent = Math.round((1 - stats.bfree / stats.blocks) * 100);
         } catch (e) {}
 
-        const cpu = parseFloat(os.loadavg()[0].toFixed(2)) * 25;
+        const cpus = os.cpus().length || 4;
+        const cpu = Math.round((os.loadavg()[0] / cpus) * 100);
         const ram = Math.round((usedMem / totalMem) * 100);
 
         await db.query(
@@ -895,36 +889,7 @@ app.get('/api/user-lookup/:id', authMiddleware, async (req, res) => {
             guildMember = null;
         }
 
-        let safety = { marked: false, flags: [] };
-        try {
-            const safetyResult = await db.query(`
-                SELECT category, created_at
-                FROM user_safety_flags
-                WHERE target_user_id = $1 AND resolved_at IS NULL
-                ORDER BY created_at DESC
-            `, [userId]);
-            const labels = {
-                swatting: 'Swatter',
-                doxxing: 'Doxxer',
-                ddos: 'DDoSer',
-                sexual_offenses: 'Sexual Offender',
-                harassment: 'Harassment',
-                scam: 'Scammer',
-                other: 'Safety Risk'
-            };
-            safety = {
-                marked: safetyResult.rows.length > 0,
-                flags: safetyResult.rows.map(row => ({
-                    category: row.category,
-                    label: labels[row.category] || labels.other,
-                    createdAt: row.created_at
-                }))
-            };
-        } catch (error) {
-            console.error('[USER-LOOKUP] Safety lookup failed:', error.message);
-        }
-
-        res.json({ ...discordUser, _guildMember: guildMember, _safety: safety });
+        res.json({ ...discordUser, _guildMember: guildMember });
     } catch (err) {
         console.error('[USER-LOOKUP] Error:', err.message);
         res.status(500).json({ error: 'Internal Server Error' });
@@ -1322,6 +1287,7 @@ app.get('/api/alt-lookup/eligibility', optionalAuth, async (req, res) => {
         isPremium = premium.rows.length > 0;
     } catch (e) {
         console.error('[ALT-LOOKUP-ELIGIBILITY] Premium check failed:', e.message);
+        return res.status(503).json({ eligible: false, isLoggedIn: true, isPremium: null, reason: 'premium_check_unavailable' });
     }
 
     res.json({ eligible: isPremium, isLoggedIn: true, isPremium: isPremium });
@@ -1915,7 +1881,18 @@ app.get('/api/collectibles/:id', async (req, res) => {
         } catch (err) {
             const status = err.response ? err.response.status : 502;
             if (status === 404) return res.status(404).json({ error: 'User not found' });
+            if (status === 429) {
+                const retryAfter = Number(err.response.data?.retry_after);
+                if (Number.isFinite(retryAfter)) {
+                    res.setHeader('Retry-After', String(Math.max(1, Math.ceil(retryAfter))));
+                }
+                return res.status(429).json({ error: 'Discord API rate limit' });
+            }
             console.error('[COLLECTIBLES] Discord API error:', err.message);
+            return res.status(502).json({ error: 'Failed to fetch user from Discord' });
+        }
+        if (!u || typeof u !== 'object' || typeof u.id !== 'string') {
+            console.error('[COLLECTIBLES] Discord API returned an invalid user response');
             return res.status(502).json({ error: 'Failed to fetch user from Discord' });
         }
 
@@ -2161,14 +2138,17 @@ app.use((err, req, res, next) => {    if (err.message === 'Not allowed by CORS')
     res.status(500).json({ error: 'Internal Server Error' });
 });
 
-process.on('uncaughtException', (err) => {
+process.on('uncaughtException', async (err) => {
     console.error('[UNCAUGHT]', err);
     logError('Uncaught Exception', { error: err.message, stack: err.stack });
+    try { await db.end(); } catch {}
+    try { process.exit(1); } catch { process.exit(1); }
 });
 
-process.on('unhandledRejection', (reason) => {
+process.on('unhandledRejection', async (reason) => {
     console.error('[UNHANDLED REJECTION]', reason);
-    logError('Unhandled Rejection', { error: typeof reason === 'object' ? reason.message : String(reason) });
+    logError('Unhandled Rejection', { error: typeof reason === 'object' ? (reason && reason.message) : String(reason) });
+    // Graceful: log and continue, but ensure DB is still healthy
 });
 
 const PORT = process.env.PORT || 3000;

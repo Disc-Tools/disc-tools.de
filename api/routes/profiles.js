@@ -740,33 +740,54 @@ router.post('/admin/linktree', checkTeamRole, async (req, res) => {
             ]
         );
 
-        // Delete old links and insert new ones
-        await db.query(`DELETE FROM profile_links WHERE user_id = $1`, [req.user.id]);
+        const MAX_PROFILE_LINKS = 50;
+        const submittedLinks = Array.isArray(links) ? links.slice(0, MAX_PROFILE_LINKS) : [];
 
-        if (Array.isArray(links) && links.length > 0) {
-            for (const link of links) {
-                if (link.url && !/^https?:\/\//i.test(link.url)) {
-                    return res.status(400).json({ error: 'Invalid link URL – must start with http:// or https://' });
-                }
-                if (link.icon && !/^https?:\/\//i.test(link.icon)) {
-                    return res.status(400).json({ error: 'Invalid icon URL – must start with http:// or https://' });
-                }
-                await db.query(
-                    `INSERT INTO profile_links (id, user_id, platform, username, url, label, icon, position, type)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-                    [
-                        link.id || `${req.user.id}_${Date.now()}_${Math.random()}`,
+        // Validate links before any DB mutation
+        for (const link of submittedLinks) {
+            if (link.url && !/^https?:\/\//i.test(link.url)) {
+                return res.status(400).json({ error: 'Invalid link URL – must start with http:// or https://' });
+            }
+            if (link.icon && !/^https?:\/\//i.test(link.icon)) {
+                return res.status(400).json({ error: 'Invalid icon URL – must start with http:// or https://' });
+            }
+        }
+
+        const client = await db.getClient();
+        try {
+            await client.query('BEGIN');
+            await client.query(`DELETE FROM profile_links WHERE user_id = $1`, [req.user.id]);
+
+            if (submittedLinks.length > 0) {
+                const placeholders = [];
+                const params = [];
+                submittedLinks.forEach((link, position) => {
+                    const offset = position * 9;
+                    placeholders.push(`($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9})`);
+                    params.push(
+                        link.id || `${req.user.id}_${Date.now()}_${position}`,
                         req.user.id,
                         link.platform || null,
                         link.username || null,
                         link.url || null,
                         link.label || null,
                         link.icon || null,
-                        links.indexOf(link),
+                        position,
                         link.type === 'custom' ? 'custom' : 'preset'
-                    ]
+                    );
+                });
+                await client.query(
+                    `INSERT INTO profile_links (id, user_id, platform, username, url, label, icon, position, type)
+                     VALUES ${placeholders.join(', ')}`,
+                    params
                 );
             }
+            await client.query('COMMIT');
+        } catch (e) {
+            try { await client.query('ROLLBACK'); } catch {}
+            throw e;
+        } finally {
+            client.release();
         }
 
         // Remove stale folder when handle changed
@@ -795,7 +816,7 @@ router.post('/admin/linktree', checkTeamRole, async (req, res) => {
             } else {
                 fs.mkdirSync(userFolder, { recursive: true });
 
-                const linksForHtml = links ? links.map((l, i) => ({ ...l, position: i })) : [];
+                const linksForHtml = submittedLinks.map((l, i) => ({ ...l, position: i }));
                 const musicData = {
                     spotify_embed: normalizeSpotifyEmbedUrl(music?.spotifyEmbed || ''),
                     soundcloud_embed: normalizeSoundcloudEmbedUrl(music?.soundcloudEmbed || ''),
@@ -965,7 +986,7 @@ router.get('/auth/spotify/callback', async (req, res) => {
     if (!state || !expectedState || state !== expectedState) {
         return res.status(403).send('Invalid OAuth state.');
     }
-    res.clearCookie('spotify_oauth_state');
+    res.clearCookie('spotify_oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
 
     const session = await resolveSession(req);
     if (!session.user) return res.status(401).send('Unauthorized connection attempt.');

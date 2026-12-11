@@ -47,13 +47,14 @@ const db = require('../db');
 const developerSessions = require('../utils/developerSessions')(db);
 const { discordFetch } = require('../utils/discord');
 const { hashIP } = require('../utils/ip');
+const { getClientIp, getRateLimitKey } = require('../utils/clientIp');
 
 const authRateLimiter = rateLimit({
     windowMs: 60 * 1000,
     limit: 300,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    keyGenerator: req => req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.ip,
+    keyGenerator: req => getRateLimitKey(req),
     validate: { keyGeneratorIpFallback: false }
 });
 router.use(authRateLimiter);
@@ -81,12 +82,10 @@ function startLogin(req, res, developer = false) {
     }
     if (developer && req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
     const redirectUri = developer ? DEVELOPER_REDIRECT_URI : REDIRECT_URI;
-    const cookieDomain = '.disc-tools.de';
     if (!developer) res.cookie('redirect_to', redirect, {
         httpOnly: true,
         secure: true,
         sameSite: 'lax',
-        domain: cookieDomain,
         maxAge: 10 * 60 * 1000
     });
     const state = crypto.randomBytes(16).toString('hex');
@@ -95,7 +94,6 @@ function startLogin(req, res, developer = false) {
         secure: true,
         sameSite: 'lax',
         path: '/',
-        ...(developer ? {} : { domain: cookieDomain }),
         maxAge: 10 * 60 * 1000
     });
     const scope = developer ? 'identify%20email%20guilds.join' : 'identify%20email%20guilds%20guilds.join%20connections';
@@ -145,7 +143,8 @@ async function handleAuthCallback(req, res, developer = false) {
     if (!expectedState || !receivedState || expectedState !== receivedState) {
         return res.status(403).send('Invalid state parameter – possible CSRF attack.');
     }
-    res.clearCookie(stateCookie, developer ? DEVELOPER_COOKIE : { ...DEVELOPER_COOKIE, domain: '.disc-tools.de' });
+    res.clearCookie(stateCookie, DEVELOPER_COOKIE);
+    if (!developer) res.clearCookie(stateCookie, { ...DEVELOPER_COOKIE, domain: '.disc-tools.de' });
 
     try {
         const tokenResponse = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -214,29 +213,31 @@ async function handleAuthCallback(req, res, developer = false) {
             auth_time: authTime
         }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
 
-        const cookieDomain = '.disc-tools.de';
         const cookieOptions = {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
-            domain: cookieDomain,
             maxAge: 7 * 24 * 60 * 60 * 1000
         };
         const strictCookieOptions = {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
-            domain: cookieDomain,
             maxAge: 7 * 24 * 60 * 60 * 1000
         };
 
+        if (!developer) {
+            for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
+                res.clearCookie(name, {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: '.disc-tools.de'});
+            }
+        }
         res.cookie('token', token, strictCookieOptions);
         res.cookie('discord_at', accessToken, cookieOptions);
         res.cookie('discord_refresh', refreshToken, cookieOptions);
 
         // Track session
         const sessionId = crypto.randomUUID();
-        const ip = (req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip || '').replace(/^::ffff:/, '').split(',')[0].trim();
+        const ip = getClientIp(req);
         const ipHash = hashIP(ip);
         try {
             await db.query(
@@ -254,6 +255,7 @@ async function handleAuthCallback(req, res, developer = false) {
             if (rawRedirect.startsWith('/') && !rawRedirect.includes('//')) redirectTo = rawRedirect;
             else if (/^https:\/\/(partner\.disc-tools\.de|disc-tools\.de|www\.disc-tools\.de|admin\.disc-tools\.de|dash\.disc-tools\.de)(\/|$)/.test(rawRedirect)) redirectTo = rawRedirect;
         }
+        res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
         res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: '.disc-tools.de'});
         // Prevent open redirect to external domain – already validated
         res.redirect(redirectTo);
@@ -947,7 +949,6 @@ router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
-            domain: '.disc-tools.de',
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
         res.json({ authenticated: true, user: safeUser });
@@ -965,12 +966,11 @@ router.post('/logout', async (req, res) => {
         } catch (e) {}
     }
     const domain = '.disc-tools.de';
-    res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    const cookieOptions = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
+    for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
+        res.clearCookie(name, {...cookieOptions, domain});
+        res.clearCookie(name, cookieOptions);
+    }
     res.json({ success: true });
 });
 
@@ -983,12 +983,11 @@ router.get('/logout', async (req, res) => {
         } catch (e) {}
     }
     const domain = '.disc-tools.de';
-    res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
-    res.clearCookie('oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    const cookieOptions = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
+    for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
+        res.clearCookie(name, {...cookieOptions, domain});
+        res.clearCookie(name, cookieOptions);
+    }
     res.redirect('/');
 });
 

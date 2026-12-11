@@ -3,6 +3,7 @@ const axios = require('axios');
 const db = require('../db');
 const { discordFetch } = require('../utils/discord');
 const { hashIP, hashIPLegacy } = require('../utils/ip');
+const { getClientIp } = require('../utils/clientIp');
 const authMiddleware = require('../middleware/auth');
 
 // VPN check for verify (must be without VPN even when authenticated)
@@ -33,9 +34,7 @@ async function checkVpnForVerify(ip) {
 }
 
 function getVerifyIp(req) {
-    const rawIp = req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
-    const ip = String(rawIp).split(',')[0].trim().replace(/^::ffff:/, '');
-    return ip;
+    return getClientIp(req);
 }
 
 const router = express.Router();
