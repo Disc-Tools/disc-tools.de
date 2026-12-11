@@ -3,6 +3,18 @@ const router = express.Router();
 const db = require('../db');
 const auth = require('../middleware/auth');
 const { COOKIES, clearAuthCookies } = require('../utils/cookies');
+const { rateLimit } = require('express-rate-limit');
+const { getRateLimitKey } = require('../utils/clientIp');
+
+const sessionLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: req => getRateLimitKey(req),
+    validate: { keyGeneratorIpFallback: false }
+});
+router.use(sessionLimiter);
 
 // --- User session list (current user) ---
 router.get('/sessions', auth, async (req, res) => {

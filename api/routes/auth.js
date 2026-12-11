@@ -84,12 +84,18 @@ function startLogin(req, res, developer = false) {
     if (developer && req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
     const redirectUri = developer ? DEVELOPER_REDIRECT_URI : REDIRECT_URI;
     if (!developer) res.cookie(COOKIES.redirectTo, redirect, {
-        ...HOST_COOKIE,
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
         maxAge: 10 * 60 * 1000
     });
     const state = crypto.randomBytes(16).toString('hex');
     res.cookie(developer ? DEVELOPER_STATE : COOKIES.oauthState, state, {
-        ...HOST_COOKIE,
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
         maxAge: 10 * 60 * 1000
     });
     const scope = developer ? 'identify%20email%20guilds.join' : 'identify%20email%20guilds%20guilds.join%20connections';
@@ -209,8 +215,20 @@ async function handleAuthCallback(req, res, developer = false) {
             auth_time: authTime
         }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
 
-        const cookieOptions = { ...HOST_COOKIE, maxAge: 7 * 24 * 60 * 60 * 1000 };
-        const strictCookieOptions = { ...HOST_COOKIE, maxAge: 7 * 24 * 60 * 60 * 1000 };
+        const cookieOptions = {
+            httpOnly: true,
+            secure: true,
+            sameSite: 'lax',
+            path: '/',
+            maxAge: 7 * 24 * 60 * 60 * 1000
+        };
+        const strictCookieOptions = {
+            httpOnly: true,
+            secure: true,
+            sameSite: 'lax',
+            path: '/',
+            maxAge: 7 * 24 * 60 * 60 * 1000
+        };
 
         if (!developer) clearLegacyCookies(res);
         res.cookie(COOKIES.token, token, strictCookieOptions);
@@ -928,7 +946,10 @@ router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
         const { accessToken, iat, exp, guild_role_data, profile_badges, ...safeUser } = fresh;
         const newToken = jwt.sign({ ...safeUser, auth_time: authTime }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
         res.cookie(COOKIES.token, newToken, {
-            ...HOST_COOKIE,
+            httpOnly: true,
+            secure: true,
+            sameSite: 'lax',
+            path: '/',
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
         res.json({ authenticated: true, user: safeUser });
