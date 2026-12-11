@@ -53,33 +53,16 @@ const slogans = [
 
 const messages = [...getFeatures(), ...slogans];
 
-const CSS_COLOR = /^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\)|hsla?\([0-9.,\s%]+\)|[a-z]+)$/i;
-const FONTS = new Set([
-    'Inter, system-ui, sans-serif',
-    'Arial',
-    'Verdana',
-    'Georgia',
-    'Courier New'
-]);
-const ALIGN = new Set(['left', 'center', 'right']);
-
-function pickColor(value, fallback) {
-    return typeof value === 'string' && CSS_COLOR.test(value) ? value : fallback;
-}
-
 router.get('/tiktok-ad', (req, res) => {
-    const bg = pickColor(req.query.bg, 'transparent');
-    const color = pickColor(req.query.color, '#ffffff');
-    const size = Math.min(96, Math.max(12, parseInt(req.query.size, 10) || 34));
-    const interval = Math.min(60000, Math.max(500, parseInt(req.query.interval, 10) || 3000));
-    const align = ALIGN.has(req.query.align) ? req.query.align : 'center';
-    const font = FONTS.has(req.query.font) ? req.query.font : 'Inter, system-ui, sans-serif';
-    const accent = pickColor(req.query.accent, '#5865F2');
-    const card = pickColor(req.query.card, 'rgba(0,0,0,0.75)');
-    const radius = Math.min(64, Math.max(0, parseInt(req.query.radius, 10) || 16));
-
-    res.removeHeader('Content-Security-Policy');
-    res.set('Content-Security-Policy', "default-src 'none'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src https://cdnjs.cloudflare.com; img-src https://disc-tools.de; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+    const bg = req.query.bg || 'transparent';
+    const color = req.query.color || '#ffffff';
+    const size = parseInt(req.query.size) || 34;
+    const interval = parseInt(req.query.interval) || 3000;
+    const align = req.query.align || 'center';
+    const font = req.query.font || 'Inter, system-ui, sans-serif';
+    const accent = req.query.accent || '#5865F2';
+    const card = req.query.card !== undefined ? req.query.card : 'rgba(0,0,0,0.75)';
+    const radius = parseInt(req.query.radius) || 16;
 
     res.send(`<!DOCTYPE html>
 <html lang="en">
@@ -157,7 +140,7 @@ body {
 <body>
 <div id="card">
     <div id="logo">
-        <img src="https://disc-tools.de/static/assets/img/logo.svg" alt="Disc-Tools" loading="lazy">
+        <img src="https://disc-tools.de/static/assets/img/logo.svg" alt="Disc-Tools" loading="lazy" onerror="this.style.display='none'">
         <span class="dt">Disc-Tools</span>
     </div>
     <div id="line"></div>

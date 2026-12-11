@@ -1,25 +1,22 @@
 const { createHash, randomUUID } = require('node:crypto');
 
 function describeClient(agent) {
-    const ua = (typeof agent === 'string' ? agent : '').toLowerCase();
-    const has = value => ua.includes(value);
-
     let device = 'Unknown device';
-    if (has('ipad') || (has('macintosh') && has('mobile'))) device = 'iPad';
-    else if (has('iphone') || has('ipod')) device = 'iPhone';
-    else if (has('android')) device = has('mobile') ? 'Android phone' : 'Android tablet';
-    else if (has('windows')) device = 'Windows device';
-    else if (has('cros')) device = 'Chromebook';
-    else if (has('macintosh')) device = 'Mac';
-    else if (has('linux')) device = 'Linux device';
+    if (/iPad|Macintosh.*Mobile/i.test(agent)) device = 'iPad';
+    else if (/iPhone|iPod/i.test(agent)) device = 'iPhone';
+    else if (/Android/i.test(agent)) device = /Mobile/i.test(agent) ? 'Android phone' : 'Android tablet';
+    else if (/Windows/i.test(agent)) device = 'Windows device';
+    else if (/CrOS/i.test(agent)) device = 'Chromebook';
+    else if (/Macintosh/i.test(agent)) device = 'Mac';
+    else if (/Linux/i.test(agent)) device = 'Linux device';
 
     let browser = 'Unknown browser';
-    if (has('edg/') || has('edga/') || has('edgios/')) browser = 'Microsoft Edge';
-    else if (has('opr/') || has('opera') || has('opt/')) browser = 'Opera';
-    else if (has('samsungbrowser/')) browser = 'Samsung Internet';
-    else if (has('firefox/') || has('fxios/')) browser = 'Firefox';
-    else if (has('chrome/') || has('crios/')) browser = 'Chrome';
-    else if (has('safari/')) browser = 'Safari';
+    if (/Edg(?:e|A|iOS)?\//i.test(agent)) browser = 'Microsoft Edge';
+    else if (/OPR\/|Opera|OPT\//i.test(agent)) browser = 'Opera';
+    else if (/SamsungBrowser\//i.test(agent)) browser = 'Samsung Internet';
+    else if (/Firefox\/|FxiOS\//i.test(agent)) browser = 'Firefox';
+    else if (/Chrome\/|CriOS\//i.test(agent)) browser = 'Chrome';
+    else if (/Safari\//i.test(agent)) browser = 'Safari';
     return { device, browser };
 }
 
