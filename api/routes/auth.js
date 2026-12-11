@@ -82,12 +82,10 @@ function startLogin(req, res, developer = false) {
     }
     if (developer && req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
     const redirectUri = developer ? DEVELOPER_REDIRECT_URI : REDIRECT_URI;
-    const cookieDomain = '.disc-tools.de';
     if (!developer) res.cookie('redirect_to', redirect, {
         httpOnly: true,
         secure: true,
         sameSite: 'lax',
-        domain: cookieDomain,
         maxAge: 10 * 60 * 1000
     });
     const state = crypto.randomBytes(16).toString('hex');
@@ -96,7 +94,6 @@ function startLogin(req, res, developer = false) {
         secure: true,
         sameSite: 'lax',
         path: '/',
-        ...(developer ? {} : { domain: cookieDomain }),
         maxAge: 10 * 60 * 1000
     });
     const scope = developer ? 'identify%20email%20guilds.join' : 'identify%20email%20guilds%20guilds.join%20connections';
@@ -215,19 +212,16 @@ async function handleAuthCallback(req, res, developer = false) {
             auth_time: authTime
         }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
 
-        const cookieDomain = '.disc-tools.de';
         const cookieOptions = {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
-            domain: cookieDomain,
             maxAge: 7 * 24 * 60 * 60 * 1000
         };
         const strictCookieOptions = {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
-            domain: cookieDomain,
             maxAge: 7 * 24 * 60 * 60 * 1000
         };
 
