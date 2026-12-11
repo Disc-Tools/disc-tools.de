@@ -1,20 +1,23 @@
-const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 'https://www.disc-tools.de', 'https://dash.disc-tools.de', 'https://partner.disc-tools.de'];
-
+const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 'https://www.disc-tools.de', 'https://dash.disc-tools.de', 'https://partner.disc-tools.de', 'https://developers.disc-tools.de'];
+const AUTH_COOKIES = ['__Host-token', '__Host-session-id', 'token', 'session_id'];
 function csrfMiddleware(req, res, next) {
-    // Only check for state-changing methods on admin routes
-    if (req.path.startsWith('/api/admin') && ['POST','PUT','DELETE','PATCH'].includes(req.method)) {
+    if (!['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) return next();
+    const cookies = req.cookies || {};
+    const hasAuthCookie = AUTH_COOKIES.some(name => cookies[name]) ||
+        Object.keys(cookies).some(name => name.includes('developer') && name.includes('session'));
+    const isAdmin = String(req.path).toLowerCase().startsWith('/api/admin');
+    // Cookie-authenticated mutations (and all admin mutations) require a
+    // same-site Origin. Bearer/API-key and unauthenticated requests are
+    // not CSRF-able and pass through.
+    if (hasAuthCookie || isAdmin) {
         const origin = req.headers.origin;
         if (!origin || !allowedOrigins.includes(origin)) {
             console.warn(`[CSRF] Blocked ${req.method} ${req.path} without valid Origin: ${origin}`);
             return res.status(403).json({ error: 'CSRF blocked - invalid origin' });
         }
-        // Double-submit cookie check: require X-CSRF-Token header to match csrf_token cookie if present
-        const cookieToken = req.cookies && req.cookies['csrf_token'];
+        const cookieToken = cookies['csrf_token'];
         const headerToken = req.headers['x-csrf-token'] || req.headers['x-xsrf-token'];
-        // If cookie exists, require header to match (for browser forms)
-        // For API clients that don't use cookies, Origin check is sufficient
         if (cookieToken && headerToken && cookieToken !== headerToken) {
-            console.warn(`[CSRF] Token mismatch for ${req.path}`);
             return res.status(403).json({ error: 'CSRF token mismatch' });
         }
     }

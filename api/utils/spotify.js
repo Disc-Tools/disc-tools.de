@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { decryptToken } = require('./tokenCrypto');
 
 /**
  * Get currently playing track from Spotify
@@ -6,6 +7,7 @@ const axios = require('axios');
  * @returns {Promise} Spotify track data or null
  */
 async function getSpotifyCurrentlyListening(refreshToken) {
+    refreshToken = decryptToken(refreshToken);
     const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID;
     const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET;
 

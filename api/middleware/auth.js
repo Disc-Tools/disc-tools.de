@@ -1,11 +1,12 @@
 const jwt = require('jsonwebtoken');
 const db = require('../db');
+const { COOKIES } = require('../utils/cookies');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
 async function loadSession(req) {
-    const token = req.cookies?.token;
-    const sessionId = req.cookies?.session_id;
+    const token = req.cookies?.[COOKIES.token];
+    const sessionId = req.cookies?.[COOKIES.sessionId];
     if (!token || !sessionId) {
         return { status: 401, error: 'Not authenticated' };
     }
