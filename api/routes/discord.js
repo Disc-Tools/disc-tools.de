@@ -1,8 +1,9 @@
 const express = require('express');
 const axios = require('axios');
+const jwt = require('jsonwebtoken');
 const router = express.Router();
-const authMiddleware = require('../middleware/auth');
 
+const JWT_SECRET = process.env.JWT_SECRET;
 const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || null;
@@ -11,7 +12,6 @@ const GUILD_ID = process.env.GUILD_ID || '1502369884322136326';
 const { discordFetch, apiCache } = require('../utils/discord');
 const { hashIP, hashIPLegacy } = require('../utils/ip');
 const db = require('../db');
-const { getClientIp, getIpPrefix } = require('../utils/clientIp');
 
 async function refreshDiscordToken(refreshToken) {
     const r = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -26,8 +26,12 @@ async function refreshDiscordToken(refreshToken) {
 }
 
 // --- User Guilds ---
-router.get('/user/guilds', authMiddleware, async (req, res) => {
+router.get('/user/guilds', async (req, res) => {
+    const token = req.cookies.token;
+    if (!token) return res.status(401).json({ error: 'Not authenticated' });
+
     try {
+        jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
         let accessToken = req.cookies.discord_at;
         if (!accessToken) {
             return res.status(401).json({ error: 'Session expired, please log in again' });
@@ -126,7 +130,7 @@ router.get('/users/:id', async (req, res) => {
 
 // --- VPN Check ---
 router.get('/security/vpn-check', async (req, res) => {
-    let ip = getClientIp(req);
+    let ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
 
     // Sanitize IPv4 mapped IPv6
     if (ip.startsWith('::ffff:')) ip = ip.split(':').pop();
@@ -171,7 +175,7 @@ router.get('/security/vpn-check', async (req, res) => {
 
 // --- Ban Check ---
 router.get('/security/ban-check', async (req, res) => {
-    let ip = getClientIp(req);
+    let ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
     if (typeof ip === 'string' && ip.includes(',')) ip = ip.split(',')[0].trim();
     if (ip.startsWith('::ffff:')) ip = ip.split(':').pop();
 
@@ -180,12 +184,11 @@ router.get('/security/ban-check', async (req, res) => {
     }
 
     try {
-        const prefix = getIpPrefix(ip);
-        const hashes = [...new Set([hashIP(prefix), hashIPLegacy(prefix), hashIP(ip), hashIPLegacy(ip)])];
-        const params = hashes.map((_, index) => `$${index + 1}`).join(', ');
+        const hmacHash = hashIP(ip);
+        const legacyHash = hashIPLegacy(ip);
         const result = await db.query(
-            `SELECT user_id FROM blocked_ips WHERE ip_hash IN (${params}) LIMIT 1`,
-            hashes
+            'SELECT user_id FROM blocked_ips WHERE ip_hash IN ($1, $2) LIMIT 1',
+            [hmacHash, legacyHash]
         );
         res.json({ isBanned: result.rows.length > 0 });
     } catch (err) {
@@ -205,19 +208,12 @@ router.post('/invite/bot/callback', async (req, res) => {
     try {
         const response = await axios.post('http://127.0.0.1:3005/api/invite/bot/callback', req.body, {
             headers: {
-                'Content-Type': 'application/json',
-                ...(req.headers.cookie ? { Cookie: req.headers.cookie } : {})
+                'Content-Type': 'application/json'
             },
             timeout: 10000
         });
-        if (response.headers['set-cookie']) {
-            res.setHeader('Set-Cookie', response.headers['set-cookie']);
-        }
         res.status(response.status).json(response.data);
     } catch (error) {
-        if (error.response?.headers['set-cookie']) {
-            res.setHeader('Set-Cookie', error.response.headers['set-cookie']);
-        }
         console.error('[API PROXY] Error forwarding callback to Disc-Tools bot:', error.message);
         if (error.code === 'ECONNREFUSED') {
             return res.status(502).json({

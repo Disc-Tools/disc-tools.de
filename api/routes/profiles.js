@@ -1,12 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 const db = require('../db');
-const { resolveSession } = require('../middleware/auth');
 
+const JWT_SECRET = process.env.JWT_SECRET;
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || null;
 const GUILD_ID = process.env.GUILD_ID || '1502369884322136326';
 
@@ -105,12 +106,13 @@ const TEAM_ROLES = [
 const ALL_TEAM_ROLE_IDS = TEAM_ROLES.map(r => r.id);
 
 async function checkTeamRole(req, res, next) {
-    const session = await resolveSession(req);
-    if (!session.user) return res.status(401).json({ error: session.error });
-    const decoded = session.user;
-    req.user = decoded;
+    const token = req.cookies.token;
+    if (!token) return res.status(401).json({ error: 'Not authenticated' });
 
     try {
+        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+        req.user = decoded;
+
         const cacheKey = `team_${decoded.id}`;
         if (apiCache.has(cacheKey)) {
             const cached = apiCache.get(cacheKey);
@@ -178,19 +180,6 @@ function escapeHtml(value) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
-}
-
-function safeHexColor(value, fallback = '#5865F2') {
-    return /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(String(value || '')) ? String(value) : fallback;
-}
-
-function safeBannerUrl(value) {
-    try {
-        const url = new URL(String(value));
-        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
-    } catch {
-        return null;
-    }
 }
 
 async function generateProfileHtml(profile, avatar, banner, links, music, teamMembers, avatarDecorationAsset, showAvatarDecoration, connections) {
@@ -279,13 +268,13 @@ async function generateProfileHtml(profile, avatar, banner, links, music, teamMe
         return `<a href="${escapeHtml(linkDisplay.url)}" target="_blank" rel="noopener noreferrer" class="profile-link"><i class="${escapeHtml(linkDisplay.iconClass)} profile-link-icon"></i><span class="profile-link-text"><span class="profile-link-title">${escapeHtml(linkDisplay.title)}</span>${linkDisplay.handler ? `<span class="profile-link-handle">${escapeHtml(linkDisplay.handler)}</span>` : ''}</span></a>`;
     }).join('\n');
 
-    const bannerUrl = banner ? safeBannerUrl(banner) : null;
-    const bannerColor = banner && !bannerUrl ? safeHexColor(banner, null) : null;
-    const bannerStyle = bannerUrl
-        ? `background-image:url("${bannerUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"); background-size:cover; background-position:center;`
-        : bannerColor
-            ? `background:${bannerColor};`
-            : 'background: linear-gradient(135deg, rgba(17,17,24,0.9), rgba(9,11,17,0.9));';
+    const bannerStyle = banner
+        ? banner.startsWith('http')
+            ? `background-image:url('${escapeHtml(banner)}'); background-size:cover; background-position:center;`
+            : banner.startsWith('#')
+                ? `background:${escapeHtml(banner)};`
+                : `background:${escapeHtml(banner)};`
+        : 'background: linear-gradient(135deg, rgba(17,17,24,0.9), rgba(9,11,17,0.9));';
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -298,9 +287,9 @@ async function generateProfileHtml(profile, avatar, banner, links, music, teamMe
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
   <body>
-    <main class="profile-container" style="--accent: ${safeHexColor(profile.accent_color)}">
-      <section class="profile-card layout-${escapeHtml(profile.layout || 'centered')}">
-        <div class="profile-banner" style="${escapeHtml(bannerStyle)}"></div>
+    <main class="profile-container" style="--accent: ${escapeHtml(profile.accent_color || '#5865F2')}">
+      <section class="profile-card layout-${profile.layout || 'centered'}">
+        <div class="profile-banner" style="${bannerStyle}"></div>
       <div class="profile-content">
         <div class="profile-header-flex">
           <div class="profile-avatar-section">
@@ -334,7 +323,7 @@ async function generateProfileHtml(profile, avatar, banner, links, music, teamMe
           <h3 class="team-members-title">Team Members</h3>
           <div class="team-members-grid">
             ${teamMembers.map(m => `
-              <a href="/team/${escapeHtml(m.username)}/" class="team-member-card" style="--member-accent: ${safeHexColor(m.accentColor)}">
+              <a href="/team/${escapeHtml(m.username)}/" class="team-member-card" style="--member-accent: ${escapeHtml(m.accentColor || '#5865F2')}">
                 <img src="${escapeHtml(m.avatar)}" alt="${escapeHtml(m.displayName)}" class="team-member-avatar" loading="lazy">
                 <div class="team-member-info">
                   <span class="team-member-name">${escapeHtml(m.displayName)}</span>
@@ -740,54 +729,33 @@ router.post('/admin/linktree', checkTeamRole, async (req, res) => {
             ]
         );
 
-        const MAX_PROFILE_LINKS = 50;
-        const submittedLinks = Array.isArray(links) ? links.slice(0, MAX_PROFILE_LINKS) : [];
+        // Delete old links and insert new ones
+        await db.query(`DELETE FROM profile_links WHERE user_id = $1`, [req.user.id]);
 
-        // Validate links before any DB mutation
-        for (const link of submittedLinks) {
-            if (link.url && !/^https?:\/\//i.test(link.url)) {
-                return res.status(400).json({ error: 'Invalid link URL – must start with http:// or https://' });
-            }
-            if (link.icon && !/^https?:\/\//i.test(link.icon)) {
-                return res.status(400).json({ error: 'Invalid icon URL – must start with http:// or https://' });
-            }
-        }
-
-        const client = await db.getClient();
-        try {
-            await client.query('BEGIN');
-            await client.query(`DELETE FROM profile_links WHERE user_id = $1`, [req.user.id]);
-
-            if (submittedLinks.length > 0) {
-                const placeholders = [];
-                const params = [];
-                submittedLinks.forEach((link, position) => {
-                    const offset = position * 9;
-                    placeholders.push(`($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9})`);
-                    params.push(
-                        link.id || `${req.user.id}_${Date.now()}_${position}`,
+        if (Array.isArray(links) && links.length > 0) {
+            for (const link of links) {
+                if (link.url && !/^https?:\/\//i.test(link.url)) {
+                    return res.status(400).json({ error: 'Invalid link URL – must start with http:// or https://' });
+                }
+                if (link.icon && !/^https?:\/\//i.test(link.icon)) {
+                    return res.status(400).json({ error: 'Invalid icon URL – must start with http:// or https://' });
+                }
+                await db.query(
+                    `INSERT INTO profile_links (id, user_id, platform, username, url, label, icon, position, type)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+                    [
+                        link.id || `${req.user.id}_${Date.now()}_${Math.random()}`,
                         req.user.id,
                         link.platform || null,
                         link.username || null,
                         link.url || null,
                         link.label || null,
                         link.icon || null,
-                        position,
+                        links.indexOf(link),
                         link.type === 'custom' ? 'custom' : 'preset'
-                    );
-                });
-                await client.query(
-                    `INSERT INTO profile_links (id, user_id, platform, username, url, label, icon, position, type)
-                     VALUES ${placeholders.join(', ')}`,
-                    params
+                    ]
                 );
             }
-            await client.query('COMMIT');
-        } catch (e) {
-            try { await client.query('ROLLBACK'); } catch {}
-            throw e;
-        } finally {
-            client.release();
         }
 
         // Remove stale folder when handle changed
@@ -804,47 +772,39 @@ router.post('/admin/linktree', checkTeamRole, async (req, res) => {
 
         const bannerForHtml = resolveBannerForHtml(banner, resolvedBanner);
 
-        // Regenerate HTML only for public, activated profiles
+        // Always regenerate HTML (written to /team/ - nginx document root)
         {
             const userFolder = getTeamPageDir(chosenUsername);
-            const isPublicProfile = visibility === 'public' && oldActivated;
+            fs.mkdirSync(userFolder, { recursive: true });
 
-            if (!isPublicProfile) {
-                if (fs.existsSync(userFolder)) {
-                    fs.rmSync(userFolder, { recursive: true, force: true });
-                }
-            } else {
-                fs.mkdirSync(userFolder, { recursive: true });
+            const linksForHtml = links ? links.map((l, i) => ({ ...l, position: i })) : [];
+            const musicData = {
+                spotify_embed: normalizeSpotifyEmbedUrl(music?.spotifyEmbed || ''),
+                soundcloud_embed: normalizeSoundcloudEmbedUrl(music?.soundcloudEmbed || ''),
+                currently_listening_enabled: !!music?.currentlyListeningEnabled,
+                spotify_refresh_token: oldRefreshToken
+            };
 
-                const linksForHtml = submittedLinks.map((l, i) => ({ ...l, position: i }));
-                const musicData = {
-                    spotify_embed: normalizeSpotifyEmbedUrl(music?.spotifyEmbed || ''),
-                    soundcloud_embed: normalizeSoundcloudEmbedUrl(music?.soundcloudEmbed || ''),
-                    currently_listening_enabled: !!music?.currentlyListeningEnabled,
-                    spotify_refresh_token: oldRefreshToken
-                };
+            const profileForHtml = {
+                user_id: req.user.id,
+                username: chosenUsername,
+                display_name: displayName || req.user.global_name || req.user.username,
+                bio: bio || '',
+                layout: layout || 'centered',
+                accent_color: accentColor || '#5865F2',
+                hobbies: Array.isArray(hobbies) ? hobbies : [],
+                verified_order: verifiedOrder || [],
+                spotify_listening_layout: spotifyListeningLayout || 'card'
+            };
 
-                const profileForHtml = {
-                    user_id: req.user.id,
-                    username: chosenUsername,
-                    display_name: displayName || req.user.global_name || req.user.username,
-                    bio: bio || '',
-                    layout: ['centered', 'left', 'card'].includes(layout) ? layout : 'centered',
-                    accent_color: accentColor || '#5865F2',
-                    hobbies: Array.isArray(hobbies) ? hobbies : [],
-                    verified_order: verifiedOrder || [],
-                    spotify_listening_layout: spotifyListeningLayout || 'card'
-                };
-
-                let teamMembers = [];
-                if (featured) {
-                    teamMembers = await fetchFeaturedTeamMembers(req.user.id);
-                }
-
-                const connections = await fetchConnections(req.user.id);
-                const htmlContent = await generateProfileHtml(profileForHtml, resolvedAvatar, bannerForHtml, linksForHtml, musicData, teamMembers, avatarDecorationAsset, showAvatarDecoration !== false, connections);
-                fs.writeFileSync(path.join(userFolder, 'index.html'), htmlContent, 'utf8');
+            let teamMembers = [];
+            if (featured) {
+                teamMembers = await fetchFeaturedTeamMembers(req.user.id);
             }
+
+            const connections = await fetchConnections(req.user.id);
+            const htmlContent = await generateProfileHtml(profileForHtml, resolvedAvatar, bannerForHtml, linksForHtml, musicData, teamMembers, avatarDecorationAsset, showAvatarDecoration !== false, connections);
+            fs.writeFileSync(path.join(userFolder, 'index.html'), htmlContent, 'utf8');
         }
 
         res.json({ success: true });
@@ -986,12 +946,18 @@ router.get('/auth/spotify/callback', async (req, res) => {
     if (!state || !expectedState || state !== expectedState) {
         return res.status(403).send('Invalid OAuth state.');
     }
-    res.clearCookie('spotify_oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
+    res.clearCookie('spotify_oauth_state');
 
-    const session = await resolveSession(req);
-    if (!session.user) return res.status(401).send('Unauthorized connection attempt.');
+    const token = req.cookies.token;
+    if (!token) return res.status(401).send('Unauthorized connection attempt.');
 
-    const userId = session.user.id;
+    let userId;
+    try {
+        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+        userId = decoded.id;
+    } catch (e) {
+        return res.status(401).send('Unauthorized connection attempt.');
+    }
 
     const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID;
     const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET;
@@ -1086,9 +1052,14 @@ router.get('/spotify/currently-playing', async (req, res) => {
         let targetUserId = req.query.userId;
 
         if (!targetUserId) {
-            const session = await resolveSession(req);
-            if (!session.user) return res.json({ currentlyListening: null });
-            targetUserId = session.user.id;
+            const token = req.cookies.token;
+            if (!token) return res.json({ currentlyListening: null });
+            try {
+                const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+                targetUserId = decoded.id;
+            } catch (err) {
+                return res.json({ currentlyListening: null });
+            }
         } else if (!/^\d{17,20}$/.test(String(targetUserId))) {
             return res.json({ currentlyListening: null });
         }
@@ -1110,8 +1081,14 @@ router.get('/spotify/currently-playing', async (req, res) => {
         }
 
         if (profile.visibility !== 'public' || !profile.activated) {
-            const session = await resolveSession(req);
-            const isOwner = session.user?.id === targetUserId;
+            const token = req.cookies.token;
+            let isOwner = false;
+            if (token) {
+                try {
+                    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+                    isOwner = decoded.id === targetUserId;
+                } catch (e) {}
+            }
             if (!isOwner) {
                 return res.json({ currentlyListening: null });
             }
@@ -1163,18 +1140,6 @@ async function fetchFeaturedTeamMembers(excludeUserId) {
 }
 
 async function regenerateAllTeamPages() {
-    const allProfiles = await db.query(
-        `SELECT username, visibility, activated FROM profiles`
-    );
-    for (const profile of allProfiles.rows) {
-        if (profile.visibility !== 'public' || !profile.activated) {
-            const folder = getTeamPageDir(profile.username);
-            if (fs.existsSync(folder)) {
-                fs.rmSync(folder, { recursive: true, force: true });
-            }
-        }
-    }
-
     const result = await db.query(
         `SELECT p.*, COALESCE(json_agg(pl) FILTER (WHERE pl.id IS NOT NULL), '[]') as links
          FROM profiles p
@@ -1204,7 +1169,7 @@ async function regenerateAllTeamPages() {
             username: profile.username,
             display_name: profile.display_name,
             bio: profile.bio,
-            layout: ['centered', 'left', 'card'].includes(profile.layout) ? profile.layout : 'centered',
+            layout: profile.layout || 'centered',
             accent_color: profile.accent_color || '#5865F2',
             hobbies: profile.hobbies || [],
             verified_order: profile.verified_order || [],

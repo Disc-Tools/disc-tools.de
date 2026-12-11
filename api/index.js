@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 
 dotenv.config();
 
@@ -20,15 +21,10 @@ app.use(helmet({
         directives: {
             defaultSrc: ["'self'"],
             scriptSrc: ["'self'", "'unsafe-inline'"],
-            scriptSrcAttr: ["'none'"],
             styleSrc: ["'self'", "'unsafe-inline'"],
             imgSrc: ["'self'", "data:", "blob:", "https://cdn.discordapp.com", "https://cdn.jsdelivr.net", "https://i.scdn.co", "https://mosaic.scdn.co", "https://image-cdn-ak.spotifycdn.com", "https://www.google.com", "https://t2.gstatic.com", "https://*.giphy.com", "https://icons.duckduckgo.com", "https://avatars.githubusercontent.com", "https://static-cdn.jtvnw.net", "https://storage.ko-fi.com"],
             connectSrc: ["'self'", "https://discord.com", "https://umami.disc-tools.de", "https://soundcloud.com", "https://api.stripe.com"],
             frameSrc: ["'self'", "https://open.spotify.com", "https://w.soundcloud.com", "https://www.google.com", "https://stripe.com"],
-            frameAncestors: ["'none'"],
-            baseUri: ["'none'"],
-            objectSrc: ["'none'"],
-            formAction: ["'self'"],
             fontSrc: ["'self'"]
         }
     },
@@ -51,16 +47,9 @@ app.use(cookieParser());
 const rateLimitMiddleware = require('./middleware/rateLimiter');
 app.use(rateLimitMiddleware);
 
-const authMiddleware = require('./middleware/auth');
-const { optionalAuth, resolveSession } = authMiddleware;
-
 // CORS
 const corsMiddleware = require('./middleware/cors');
 app.use(corsMiddleware);
-
-// CSRF protection for admin POST (Origin check)
-const csrfMiddleware = require('./middleware/csrf');
-app.use(csrfMiddleware);
 
 // VPN check (server-side enforcement)
 const vpnMiddleware = require('./middleware/vpnCheck');
@@ -75,6 +64,7 @@ const profilesRoutes = require('./routes/profiles');
 const verifyRoutes = require('./routes/verify');
 const proxyRoutes = require('./routes/proxy');
 const connectionsRoutes = require('./routes/connections');
+const gifsRoutes = require('./routes/gifs');
 const tiktokRoutes = require('./routes/tiktok');
 const linktreeRoutes = require('./routes/linktree');
 const snooperRoutes = require('./routes/snooper');
@@ -92,11 +82,19 @@ app.use('/', partnersRoutes);
 app.use('/api', profilesRoutes);
 app.use('/api', verifyRoutes);
 app.use('/api', connectionsRoutes);
+app.use('/api', gifsRoutes);
 app.use('/api', linktreeRoutes);
 app.use('/', snooperRoutes);
 app.use('/api', sessionsRoutes);
 app.use('/api/webhook-manager', webhookManagerRoutes);
 app.use('/api', userSafetyRoutes);
+
+function getClientIp(req) {
+    let ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip;
+    if (typeof ip === 'string' && ip.includes(',')) ip = ip.split(',')[0].trim();
+    if (ip.startsWith('::ffff:')) ip = ip.split(':').pop();
+    return ip;
+}
 
 // --- Team Endpoint ---
 const db = require('./db');
@@ -251,9 +249,15 @@ app.get('/api/team', async (req, res) => {
     }
 })();
 
-app.get('/api/username-history/eligibility', optionalAuth, async (req, res) => {
+app.get('/api/username-history/eligibility', async (req, res) => {
     try {
-        const user = req.user;
+        const token = req.cookies?.token;
+        let user = null;
+        if (token) {
+            try {
+                user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+            } catch (e) {}
+        }
 
         if (!user) {
             return res.json({
@@ -364,8 +368,14 @@ app.get('/api/username-history/:userId', async (req, res) => {
         }
 
         // Premium-only: require login + premium
-        const session = await resolveSession(req);
-        const user = session.user;
+        const token = req.cookies?.token;
+        let user = null;
+        if (token) {
+            try {
+                user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+            } catch (e) {}
+        }
+
         if (!user) {
             return res.status(403).json({
                 error: 'Access denied',
@@ -431,9 +441,12 @@ app.get('/api/username-history/:userId', async (req, res) => {
     }
 });
 
-app.post('/api/username-history/optout', authMiddleware, async (req, res) => {
+app.post('/api/username-history/optout', async (req, res) => {
     try {
-        const decoded = req.user;
+        const token = req.cookies?.token;
+        if (!token) return res.status(401).json({ error: 'Not authenticated' });
+
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
 
         const existing = await db.query(
             `SELECT 1 FROM username_history_optout WHERE user_id = $1`,
@@ -456,10 +469,12 @@ app.post('/api/username-history/optout', authMiddleware, async (req, res) => {
     }
 });
 
-app.get('/api/username-history/optout/status', optionalAuth, async (req, res) => {
+app.get('/api/username-history/optout/status', async (req, res) => {
     try {
-        const decoded = req.user;
-        if (!decoded) return res.json({ optedOut: false });
+        const token = req.cookies?.token;
+        if (!token) return res.json({ optedOut: false });
+
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
 
         const result = await db.query(
             `SELECT 1 FROM username_history_optout WHERE user_id = $1`,
@@ -472,11 +487,12 @@ app.get('/api/username-history/optout/status', optionalAuth, async (req, res) =>
     }
 });
 
-app.get('/api/user/check-beta', optionalAuth, async (req, res) => {
+app.get('/api/user/check-beta', async (req, res) => {
     try {
-        const decoded = req.user;
-        if (!decoded) return res.json({ isBetaOrAdmin: false });
+        const token = req.cookies?.token;
+        if (!token) return res.json({ isBetaOrAdmin: false });
 
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         let authorized = isBetaOrAdmin(decoded);
 
         if (!authorized && BOT_TOKEN) {
@@ -552,6 +568,41 @@ app.get('/api/user/check-beta', optionalAuth, async (req, res) => {
     }
     try {
         await db.query(`
+            CREATE TABLE IF NOT EXISTS gifs (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id VARCHAR(20) NOT NULL,
+                storage_path TEXT NOT NULL,
+                original_name VARCHAR(255) NOT NULL,
+                name VARCHAR(100) NOT NULL,
+                uploader_name VARCHAR(32),
+                tags TEXT[] DEFAULT '{}',
+                nsfw BOOLEAN DEFAULT false,
+                file_size INTEGER NOT NULL,
+                width INTEGER,
+                height INTEGER,
+                moderation_status VARCHAR(20) DEFAULT 'pending',
+                moderated_by VARCHAR(20),
+                moderation_reason TEXT,
+                moderated_at TIMESTAMP,
+                moderation_message_id TEXT,
+                views INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT NOW()
+            )
+        `);
+        await db.query(`
+            CREATE INDEX IF NOT EXISTS idx_gifs_user_id ON gifs(user_id)
+        `);
+        await db.query(`
+            CREATE INDEX IF NOT EXISTS idx_gifs_moderation ON gifs(moderation_status)
+        `);
+        await db.query(`
+            CREATE INDEX IF NOT EXISTS idx_gifs_created ON gifs(created_at DESC)
+        `);
+    } catch (e) {
+        console.error('[GIFS TABLE] Init failed:', e.message);
+    }
+    try {
+        await db.query(`
             CREATE TABLE IF NOT EXISTS user_birthdays (
                 user_id VARCHAR(20) PRIMARY KEY,
                 birthday DATE NOT NULL,
@@ -564,11 +615,12 @@ app.get('/api/user/check-beta', optionalAuth, async (req, res) => {
 })();
 
 // GET: fetch user's read announcement IDs (optional auth)
-app.get('/api/announcements/read', optionalAuth, async (req, res) => {
+app.get('/api/announcements/read', async (req, res) => {
     try {
-        const decoded = req.user;
-        if (!decoded) return res.json({ readIds: [] });
+        const token = req.cookies?.token;
+        if (!token) return res.json({ readIds: [] });
 
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         const result = await db.query(
             'SELECT announcement_id FROM announcement_reads WHERE user_id = $1',
             [decoded.id]
@@ -580,11 +632,12 @@ app.get('/api/announcements/read', optionalAuth, async (req, res) => {
 });
 
 // POST: mark announcement(s) as read/unread (optional auth, silent no-op for guests)
-app.post('/api/announcements/read', optionalAuth, async (req, res) => {
+app.post('/api/announcements/read', async (req, res) => {
     try {
-        const decoded = req.user;
-        if (!decoded) return res.json({ success: true });
+        const token = req.cookies?.token;
+        if (!token) return res.json({ success: true });
 
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         const { id, ids, unread, markAll } = req.body;
 
         if (markAll) {
@@ -663,12 +716,12 @@ setInterval(async () => {
 
         let diskPercent = 0;
         try {
-            const stats = await fs.promises.statfs('/');
-            diskPercent = Math.round((1 - stats.bfree / stats.blocks) * 100);
+            const { execSync } = require('child_process');
+            const df = execSync("df -h / | tail -1").toString().trim().split(/\s+/);
+            diskPercent = parseInt(df[4].replace('%', '')) || 0;
         } catch (e) {}
 
-        const cpus = os.cpus().length || 4;
-        const cpu = Math.round((os.loadavg()[0] / cpus) * 100);
+        const cpu = parseFloat(os.loadavg()[0].toFixed(2)) * 25;
         const ram = Math.round((usedMem / totalMem) * 100);
 
         await db.query(
@@ -754,8 +807,16 @@ setInterval(cleanupLinktreeProfiles, 60 * 60 * 1000);
     }
 })();
 
-app.get('/api/user-lookup/eligibility', optionalAuth, async (req, res) => {
-    const user = req.user;
+app.get('/api/user-lookup/eligibility', async (req, res) => {
+    const token = req.cookies?.token;
+    let user = null;
+    if (token) {
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            console.error('[USER-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
+        }
+    }
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false });
@@ -764,7 +825,7 @@ app.get('/api/user-lookup/eligibility', optionalAuth, async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -800,19 +861,29 @@ app.get('/api/user-lookup/eligibility', optionalAuth, async (req, res) => {
     });
 });
 
-app.get('/api/user-lookup/:id', authMiddleware, async (req, res) => {
+app.get('/api/user-lookup/:id', async (req, res) => {
     try {
         const userId = req.params.id;
         if (!/^\d{17,20}$/.test(userId)) {
             return res.status(400).json({ error: 'Invalid User ID' });
         }
 
-        const user = req.user;
+        const token = req.cookies?.token;
+        if (!token) {
+            return res.status(401).json({ error: 'Not authenticated' });
+        }
+
+        let user;
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            return res.status(401).json({ error: 'Invalid token' });
+        }
 
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -889,7 +960,36 @@ app.get('/api/user-lookup/:id', authMiddleware, async (req, res) => {
             guildMember = null;
         }
 
-        res.json({ ...discordUser, _guildMember: guildMember });
+        let safety = { marked: false, flags: [] };
+        try {
+            const safetyResult = await db.query(`
+                SELECT category, created_at
+                FROM user_safety_flags
+                WHERE target_user_id = $1 AND resolved_at IS NULL
+                ORDER BY created_at DESC
+            `, [userId]);
+            const labels = {
+                swatting: 'Swatter',
+                doxxing: 'Doxxer',
+                ddos: 'DDoSer',
+                sexual_offenses: 'Sexual Offender',
+                harassment: 'Harassment',
+                scam: 'Scammer',
+                other: 'Safety Risk'
+            };
+            safety = {
+                marked: safetyResult.rows.length > 0,
+                flags: safetyResult.rows.map(row => ({
+                    category: row.category,
+                    label: labels[row.category] || labels.other,
+                    createdAt: row.created_at
+                }))
+            };
+        } catch (error) {
+            console.error('[USER-LOOKUP] Safety lookup failed:', error.message);
+        }
+
+        res.json({ ...discordUser, _guildMember: guildMember, _safety: safety });
     } catch (err) {
         console.error('[USER-LOOKUP] Error:', err.message);
         res.status(500).json({ error: 'Internal Server Error' });
@@ -897,8 +997,16 @@ app.get('/api/user-lookup/:id', authMiddleware, async (req, res) => {
 });
 
 // --- Server Lookup (Discord Widget API) ---
-app.get('/api/server-lookup/eligibility', optionalAuth, async (req, res) => {
-    const user = req.user;
+app.get('/api/server-lookup/eligibility', async (req, res) => {
+    const token = req.cookies?.token;
+    let user = null;
+    if (token) {
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            console.error('[SERVER-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
+        }
+    }
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false });
@@ -907,7 +1015,7 @@ app.get('/api/server-lookup/eligibility', optionalAuth, async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -943,19 +1051,29 @@ app.get('/api/server-lookup/eligibility', optionalAuth, async (req, res) => {
     });
 });
 
-app.get('/api/server-lookup/:id', authMiddleware, async (req, res) => {
+app.get('/api/server-lookup/:id', async (req, res) => {
     try {
         const guildId = req.params.id;
         if (!/^\d{17,20}$/.test(guildId)) {
             return res.status(400).json({ error: 'Invalid Server ID' });
         }
 
-        const user = req.user;
+        const token = req.cookies?.token;
+        if (!token) {
+            return res.status(401).json({ error: 'Not authenticated' });
+        }
+
+        let user;
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            return res.status(401).json({ error: 'Invalid token' });
+        }
 
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -1104,8 +1222,16 @@ app.get('/api/server-lookup/:id/image', async (req, res) => {
 });
 
 // --- Invite Lookup ---
-app.get('/api/invite-lookup/eligibility', optionalAuth, async (req, res) => {
-    const user = req.user;
+app.get('/api/invite-lookup/eligibility', async (req, res) => {
+    const token = req.cookies?.token;
+    let user = null;
+    if (token) {
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            console.error('[INVITE-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
+        }
+    }
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false });
@@ -1114,7 +1240,7 @@ app.get('/api/invite-lookup/eligibility', optionalAuth, async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -1150,19 +1276,29 @@ app.get('/api/invite-lookup/eligibility', optionalAuth, async (req, res) => {
     });
 });
 
-app.get('/api/invite-lookup/:code', authMiddleware, async (req, res) => {
+app.get('/api/invite-lookup/:code', async (req, res) => {
     try {
         const code = req.params.code;
         if (!/^[A-Za-z0-9_-]{1,20}$/.test(code)) {
             return res.status(400).json({ error: 'Invalid invite code' });
         }
 
-        const user = req.user;
+        const token = req.cookies?.token;
+        if (!token) {
+            return res.status(401).json({ error: 'Not authenticated' });
+        }
+
+        let user;
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            return res.status(401).json({ error: 'Invalid token' });
+        }
 
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -1271,8 +1407,16 @@ app.get('/api/invite-lookup/:code', authMiddleware, async (req, res) => {
 });
 
 // --- Alt Account Lookup (Premium only) ---
-app.get('/api/alt-lookup/eligibility', optionalAuth, async (req, res) => {
-    const user = req.user;
+app.get('/api/alt-lookup/eligibility', async (req, res) => {
+    const token = req.cookies?.token;
+    let user = null;
+    if (token) {
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            console.error('[ALT-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
+        }
+    }
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false, isPremium: false });
@@ -1281,31 +1425,40 @@ app.get('/api/alt-lookup/eligibility', optionalAuth, async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
     } catch (e) {
         console.error('[ALT-LOOKUP-ELIGIBILITY] Premium check failed:', e.message);
-        return res.status(503).json({ eligible: false, isLoggedIn: true, isPremium: null, reason: 'premium_check_unavailable' });
     }
 
     res.json({ eligible: isPremium, isLoggedIn: true, isPremium: isPremium });
 });
 
-app.get('/api/alt-lookup/:id', authMiddleware, async (req, res) => {
+app.get('/api/alt-lookup/:id', async (req, res) => {
     try {
         const userId = req.params.id;
         if (!/^\d{17,20}$/.test(userId)) {
             return res.status(400).json({ error: 'Invalid User ID' });
         }
 
-        const user = req.user;
+        const token = req.cookies?.token;
+        if (!token) {
+            return res.status(401).json({ error: 'Not authenticated' });
+        }
+
+        let user;
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            return res.status(401).json({ error: 'Invalid token' });
+        }
 
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -1338,16 +1491,20 @@ app.get('/api/alt-lookup/:id', authMiddleware, async (req, res) => {
         const at = req.cookies.discord_at;
         if (at) {
             try {
-                if (user.id === userId) {
-                    const profile = await discordFetch(
-                        `https://discord.com/api/v10/users/${userId}/profile`, at, 'Bearer '
-                    );
-                    if (Array.isArray(profile.badges)) {
-                        data.badges = profile.badges.map(b => ({
-                            id: b.id || null,
-                            description: b.description || null,
-                            icon: b.icon || null
-                        }));
+                const sessToken = req.cookies.token;
+                if (sessToken) {
+                    const decoded = jwt.verify(sessToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+                    if (decoded.id === userId) {
+                        const profile = await discordFetch(
+                            `https://discord.com/api/v10/users/${userId}/profile`, at, 'Bearer '
+                        );
+                        if (Array.isArray(profile.badges)) {
+                            data.badges = profile.badges.map(b => ({
+                                id: b.id || null,
+                                description: b.description || null,
+                                icon: b.icon || null
+                            }));
+                        }
                     }
                 }
             } catch (_) {
@@ -1476,8 +1633,16 @@ app.get('/api/alt-lookup/:id', authMiddleware, async (req, res) => {
     }
 })();
 
-app.get('/api/fake-lookup/eligibility', optionalAuth, async (req, res) => {
-    const user = req.user;
+app.get('/api/fake-lookup/eligibility', async (req, res) => {
+    const token = req.cookies?.token;
+    let user = null;
+    if (token) {
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            console.error('[FAKE-LOOKUP-ELIGIBILITY] JWT verify failed:', e.message);
+        }
+    }
 
     if (!user) {
         return res.json({ eligible: false, isLoggedIn: false });
@@ -1486,7 +1651,7 @@ app.get('/api/fake-lookup/eligibility', optionalAuth, async (req, res) => {
     let isPremium = false;
     try {
         const premium = await db.query(
-            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+            'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
             [user.id]
         );
         isPremium = premium.rows.length > 0;
@@ -1522,19 +1687,29 @@ app.get('/api/fake-lookup/eligibility', optionalAuth, async (req, res) => {
     });
 });
 
-app.get('/api/fake-lookup/:id', authMiddleware, async (req, res) => {
+app.get('/api/fake-lookup/:id', async (req, res) => {
     try {
         const userId = req.params.id;
         if (!/^\d{17,20}$/.test(userId)) {
             return res.status(400).json({ error: 'Invalid User ID' });
         }
 
-        const user = req.user;
+        const token = req.cookies?.token;
+        if (!token) {
+            return res.status(401).json({ error: 'Not authenticated' });
+        }
+
+        let user;
+        try {
+            user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (e) {
+            return res.status(401).json({ error: 'Invalid token' });
+        }
 
         let isPremium = false;
         try {
             const premium = await db.query(
-                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true AND (expires_at IS NULL OR expires_at > NOW())',
+                'SELECT 1 FROM premium_users WHERE user_id = $1 AND active = true',
                 [user.id]
             );
             isPremium = premium.rows.length > 0;
@@ -1881,18 +2056,7 @@ app.get('/api/collectibles/:id', async (req, res) => {
         } catch (err) {
             const status = err.response ? err.response.status : 502;
             if (status === 404) return res.status(404).json({ error: 'User not found' });
-            if (status === 429) {
-                const retryAfter = Number(err.response.data?.retry_after);
-                if (Number.isFinite(retryAfter)) {
-                    res.setHeader('Retry-After', String(Math.max(1, Math.ceil(retryAfter))));
-                }
-                return res.status(429).json({ error: 'Discord API rate limit' });
-            }
             console.error('[COLLECTIBLES] Discord API error:', err.message);
-            return res.status(502).json({ error: 'Failed to fetch user from Discord' });
-        }
-        if (!u || typeof u !== 'object' || typeof u.id !== 'string') {
-            console.error('[COLLECTIBLES] Discord API returned an invalid user response');
             return res.status(502).json({ error: 'Failed to fetch user from Discord' });
         }
 
@@ -2081,9 +2245,19 @@ app.get('/api/profile-inspector/:id', async (req, res) => {
     }
 })();
 
-app.get('/api/color-picker/history', optionalAuth, async (req, res) => {
+function getColorPickerUser(req) {
+    const token = req.cookies?.token;
+    if (!token) return null;
     try {
-        const user = req.user;
+        return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    } catch (e) {
+        return null;
+    }
+}
+
+app.get('/api/color-picker/history', async (req, res) => {
+    try {
+        const user = getColorPickerUser(req);
         if (!user) {
             return res.json({ colors: [], isLoggedIn: false });
         }
@@ -2098,9 +2272,12 @@ app.get('/api/color-picker/history', optionalAuth, async (req, res) => {
     }
 });
 
-app.post('/api/color-picker/history', authMiddleware, async (req, res) => {
+app.post('/api/color-picker/history', async (req, res) => {
     try {
-        const user = req.user;
+        const user = getColorPickerUser(req);
+        if (!user) {
+            return res.status(401).json({ error: 'Not authenticated' });
+        }
 
         const color = String(req.body?.color || '').trim().toUpperCase();
         if (!/^#[0-9A-F]{6}$/.test(color)) {
@@ -2138,17 +2315,14 @@ app.use((err, req, res, next) => {    if (err.message === 'Not allowed by CORS')
     res.status(500).json({ error: 'Internal Server Error' });
 });
 
-process.on('uncaughtException', async (err) => {
+process.on('uncaughtException', (err) => {
     console.error('[UNCAUGHT]', err);
     logError('Uncaught Exception', { error: err.message, stack: err.stack });
-    try { await db.end(); } catch {}
-    try { process.exit(1); } catch { process.exit(1); }
 });
 
-process.on('unhandledRejection', async (reason) => {
+process.on('unhandledRejection', (reason) => {
     console.error('[UNHANDLED REJECTION]', reason);
-    logError('Unhandled Rejection', { error: typeof reason === 'object' ? (reason && reason.message) : String(reason) });
-    // Graceful: log and continue, but ensure DB is still healthy
+    logError('Unhandled Rejection', { error: typeof reason === 'object' ? reason.message : String(reason) });
 });
 
 const PORT = process.env.PORT || 3000;

@@ -58,6 +58,7 @@ Fifteen live utilities plus one in development, in three categories:
 - **Announcements** — site announcements
 - **Premium** — premium subscription page
 - **Profile** — user profile with linked accounts
+- **GIFs** — community GIF gallery with upload and moderation
 - **Legal** — privacy policy, terms of service, imprint
 - **Status** — [status.disc-tools.de](https://status.disc-tools.de)
 
@@ -90,6 +91,7 @@ Fifteen live utilities plus one in development, in three categories:
 │   ├── routes/                # API route handlers
 │   └── utils/                 # Discord, IP and Spotify helpers
 ├── blocked/                   # Banned / VPN blocked pages
+├── gifs/                      # GIF gallery
 ├── learn/                     # Learn hub
 ├── legal/                     # Privacy policy, ToS, imprint
 ├── partner/                   # Partner showcase
@@ -149,6 +151,7 @@ The API reads its configuration from `api/.env`:
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` / `SPOTIFY_REDIRECT_URI` | Spotify OAuth |
 | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` / `TWITCH_REDIRECT_URI` | Twitch OAuth |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_REDIRECT_URI` | GitHub OAuth |
+| `GIFS_INTERNAL_SECRET` | Internal secret for the GIFs service |
 
 ## Contributing
 

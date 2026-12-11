@@ -22,9 +22,7 @@ function tokenIPList(body) {
 const express = require('express');
 const axios = require('axios');
 const jwt = require('jsonwebtoken');
-const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
-const { resolveSession } = require('../middleware/auth');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const DEVELOPER_JWT_SECRET = JWT_SECRET &&
@@ -47,17 +45,6 @@ const db = require('../db');
 const developerSessions = require('../utils/developerSessions')(db);
 const { discordFetch } = require('../utils/discord');
 const { hashIP } = require('../utils/ip');
-const { getClientIp, getRateLimitKey } = require('../utils/clientIp');
-
-const authRateLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: 300,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    keyGenerator: req => getRateLimitKey(req),
-    validate: { keyGeneratorIpFallback: false }
-});
-router.use(authRateLimiter);
 
 async function isDeveloperBanned(userId) {
     const result = await db.query('SELECT 1 FROM blocked_users WHERE user_id = $1', [userId]);
@@ -82,18 +69,18 @@ function startLogin(req, res, developer = false) {
     }
     if (developer && req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
     const redirectUri = developer ? DEVELOPER_REDIRECT_URI : REDIRECT_URI;
+    const cookieDomain = '.disc-tools.de';
     if (!developer) res.cookie('redirect_to', redirect, {
         httpOnly: true,
         secure: true,
         sameSite: 'lax',
+        domain: cookieDomain,
         maxAge: 10 * 60 * 1000
     });
     const state = crypto.randomBytes(16).toString('hex');
     res.cookie(developer ? DEVELOPER_STATE : 'oauth_state', state, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
-        path: '/',
+        ...DEVELOPER_COOKIE,
+        ...(developer ? {} : { domain: cookieDomain }),
         maxAge: 10 * 60 * 1000
     });
     const scope = developer ? 'identify%20email%20guilds.join' : 'identify%20email%20guilds%20guilds.join%20connections';
@@ -143,8 +130,7 @@ async function handleAuthCallback(req, res, developer = false) {
     if (!expectedState || !receivedState || expectedState !== receivedState) {
         return res.status(403).send('Invalid state parameter – possible CSRF attack.');
     }
-    res.clearCookie(stateCookie, DEVELOPER_COOKIE);
-    if (!developer) res.clearCookie(stateCookie, { ...DEVELOPER_COOKIE, domain: '.disc-tools.de' });
+    res.clearCookie(stateCookie, developer ? DEVELOPER_COOKIE : { ...DEVELOPER_COOKIE, domain: '.disc-tools.de' });
 
     try {
         const tokenResponse = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -195,7 +181,6 @@ async function handleAuthCallback(req, res, developer = false) {
             return res.redirect(DEVELOPER_ORIGIN + '/');
         }
 
-        const authTime = Math.floor(Date.now() / 1000);
         const token = jwt.sign({
             id: u.id,
             username: u.username,
@@ -209,35 +194,32 @@ async function handleAuthCallback(req, res, developer = false) {
             accent_color: u.accent_color || null,
             avatar_decoration_data: u.avatar_decoration_data || null,
             premium_type: u.premium_type ?? 0,
-            mfa_enabled: u.mfa_enabled ?? false,
-            auth_time: authTime
+            mfa_enabled: u.mfa_enabled ?? false
         }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
 
+        const cookieDomain = '.disc-tools.de';
         const cookieOptions = {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
+            domain: cookieDomain,
             maxAge: 7 * 24 * 60 * 60 * 1000
         };
         const strictCookieOptions = {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
+            domain: cookieDomain,
             maxAge: 7 * 24 * 60 * 60 * 1000
         };
 
-        if (!developer) {
-            for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
-                res.clearCookie(name, {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: '.disc-tools.de'});
-            }
-        }
         res.cookie('token', token, strictCookieOptions);
         res.cookie('discord_at', accessToken, cookieOptions);
         res.cookie('discord_refresh', refreshToken, cookieOptions);
 
         // Track session
         const sessionId = crypto.randomUUID();
-        const ip = getClientIp(req);
+        const ip = (req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip || '').replace(/^::ffff:/, '').split(',')[0].trim();
         const ipHash = hashIP(ip);
         try {
             await db.query(
@@ -255,7 +237,6 @@ async function handleAuthCallback(req, res, developer = false) {
             if (rawRedirect.startsWith('/') && !rawRedirect.includes('//')) redirectTo = rawRedirect;
             else if (/^https:\/\/(partner\.disc-tools\.de|disc-tools\.de|www\.disc-tools\.de|admin\.disc-tools\.de|dash\.disc-tools\.de)(\/|$)/.test(rawRedirect)) redirectTo = rawRedirect;
         }
-        res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
         res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: '.disc-tools.de'});
         // Prevent open redirect to external domain – already validated
         res.redirect(redirectTo);
@@ -472,8 +453,7 @@ router.delete('/developer-tokens', requireDeveloperSession, requireDeveloperPrem
     }
 });
 
-const rateLimitMiddleware = require('../middleware/rateLimiter');
-const { takeDeveloperTokenRequest, sendDeveloperLimit } = rateLimitMiddleware;
+const { takeDeveloperTokenRequest, sendDeveloperLimit } = require('../middleware/rateLimiter');
 const developerRestrictions = require('../utils/developerRestrictions')(db);
 const { cleanLink: cleanDeveloperLink, invalidLink } = require('./link-cleaner');
 
@@ -791,62 +771,26 @@ router.post('/developer-logout', async (req, res) => {
 });
 
 // --- Get Current User ---
-router.get('/me', rateLimitMiddleware, async (req, res) => {
+router.get('/me', (req, res) => {
     const token = req.cookies.token;
-    const sessionId = req.cookies.session_id;
     if (!token) return res.json({ authenticated: false });
-    if (!sessionId) return res.status(401).json({ authenticated: false });
 
     try {
         const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-        const { rows } = await db.query(
-            `SELECT 1
-               FROM admin_sessions
-              WHERE session_id = $1
-                AND user_id = $2
-                AND revoked IS NOT TRUE
-                AND created_at > NOW() - INTERVAL '7 days'`,
-            [sessionId, decoded.id]
-        );
-        if (rows.length === 0) {
-            return res.status(401).json({ authenticated: false });
-        }
         const { accessToken, ...safeUser } = decoded;
         res.json({ authenticated: true, user: safeUser });
     } catch (err) {
-        res.status(401).json({ authenticated: false });
+        res.json({ authenticated: false });
     }
 });
 
 // --- Fresh user data from Discord (Nitro detection etc.) ---
-router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
+router.get('/me/refresh', async (req, res) => {
     const token = req.cookies.token;
-    const sessionId = req.cookies.session_id;
     if (!token) return res.json({ authenticated: false });
-    if (!sessionId) return res.status(401).json({ authenticated: false });
 
     try {
         const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-
-        const session = await db.query(
-            `SELECT 1
-               FROM admin_sessions
-              WHERE session_id = $1
-                AND user_id = $2
-                AND revoked IS NOT TRUE
-                AND created_at > NOW() - INTERVAL '7 days'`,
-            [sessionId, decoded.id]
-        );
-        if (session.rows.length === 0) {
-            return res.status(401).json({ authenticated: false });
-        }
-
-        const authTime = Number(decoded.auth_time || decoded.iat || 0);
-        const maxLifetime = 7 * 24 * 60 * 60;
-        if (!authTime || (Math.floor(Date.now() / 1000) - authTime) > maxLifetime) {
-            return res.status(401).json({ authenticated: false });
-        }
-
         const fresh = { ...decoded };
         const at = req.cookies.discord_at;
 
@@ -944,11 +888,12 @@ router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
 
         // Update JWT cookie with fresh data
         const { accessToken, iat, exp, guild_role_data, profile_badges, ...safeUser } = fresh;
-        const newToken = jwt.sign({ ...safeUser, auth_time: authTime }, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
+        const newToken = jwt.sign(safeUser, JWT_SECRET, { expiresIn: '7d', algorithm: 'HS256' });
         res.cookie('token', newToken, {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
+            domain: '.disc-tools.de',
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
         res.json({ authenticated: true, user: safeUser });
@@ -966,11 +911,12 @@ router.post('/logout', async (req, res) => {
         } catch (e) {}
     }
     const domain = '.disc-tools.de';
-    const cookieOptions = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
-    for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
-        res.clearCookie(name, {...cookieOptions, domain});
-        res.clearCookie(name, cookieOptions);
-    }
+    res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
     res.json({ success: true });
 });
 
@@ -983,21 +929,22 @@ router.get('/logout', async (req, res) => {
         } catch (e) {}
     }
     const domain = '.disc-tools.de';
-    const cookieOptions = {httpOnly:true, secure:true, sameSite:'lax', path:'/'};
-    for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
-        res.clearCookie(name, {...cookieOptions, domain});
-        res.clearCookie(name, cookieOptions);
-    }
+    res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
+    res.clearCookie('oauth_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain});
     res.redirect('/');
 });
 
 // --- Lightweight guild profile data (roles, badges) - separate from JWT cookie ---
 router.get('/guild-profile', async (req, res) => {
-    const session = await resolveSession(req);
-    if (!session.user) return res.json({ ok: false });
-    const decoded = session.user;
+    const token = req.cookies.token;
+    if (!token) return res.json({ ok: false });
 
     try {
+        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
         const result = { ok: true, guild_nick: null, guild_roles: [], guild_role_data: [], profile_badges: [] };
 
         const at = req.cookies.discord_at;
