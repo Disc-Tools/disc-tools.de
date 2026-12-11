@@ -20,17 +20,17 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'"],
+            scriptSrc: ["'self'", "'unsafe-inline'", "https://umami.disc-tools.de", "https://pagead2.googlesyndication.com", "https://partner.googleadservices.com", "https://tpc.googlesyndication.com", "https://googleads.g.doubleclick.net", "https://fundingchoicesmessages.google.com", "https://*.googlesyndication.com", "https://*.adtrafficquality.google"],
             scriptSrcAttr: ["'none'"],
-            styleSrc: ["'self'", "'unsafe-inline'"],
-            imgSrc: ["'self'", "data:", "blob:", "https://cdn.discordapp.com", "https://cdn.jsdelivr.net", "https://i.scdn.co", "https://mosaic.scdn.co", "https://image-cdn-ak.spotifycdn.com", "https://www.google.com", "https://t2.gstatic.com", "https://*.giphy.com", "https://icons.duckduckgo.com", "https://avatars.githubusercontent.com", "https://static-cdn.jtvnw.net", "https://storage.ko-fi.com"],
-            connectSrc: ["'self'", "https://discord.com", "https://umami.disc-tools.de", "https://soundcloud.com", "https://api.stripe.com"],
-            frameSrc: ["'self'", "https://open.spotify.com", "https://w.soundcloud.com", "https://www.google.com", "https://stripe.com"],
+            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+            imgSrc: ["'self'", "data:", "blob:", "https://cdn.discordapp.com", "https://cdn.jsdelivr.net", "https://i.scdn.co", "https://mosaic.scdn.co", "https://image-cdn-ak.spotifycdn.com", "https://www.google.com", "https://t2.gstatic.com", "https://*.giphy.com", "https://icons.duckduckgo.com", "https://avatars.githubusercontent.com", "https://static-cdn.jtvnw.net", "https://storage.ko-fi.com", "https://*.googlesyndication.com", "https://*.doubleclick.net", "https://*.google.com", "https://*.adtrafficquality.google"],
+            connectSrc: ["'self'", "https://discord.com", "https://umami.disc-tools.de", "https://soundcloud.com", "https://api.stripe.com", "https://pagead2.googlesyndication.com", "https://googleads.g.doubleclick.net", "https://*.doubleclick.net", "https://*.google.com", "https://fundingchoicesmessages.google.com", "https://ep1.adtrafficquality.google", "https://*.adtrafficquality.google"],
+            frameSrc: ["'self'", "https://open.spotify.com", "https://w.soundcloud.com", "https://www.google.com", "https://stripe.com", "https://googleads.g.doubleclick.net", "https://pagead2.googlesyndication.com", "https://*.googlesyndication.com", "https://tpc.googlesyndication.com", "https://fundingchoicesmessages.google.com", "https://*.adtrafficquality.google"],
             frameAncestors: ["'none'"],
             baseUri: ["'none'"],
             objectSrc: ["'none'"],
             formAction: ["'self'"],
-            fontSrc: ["'self'"]
+            fontSrc: ["'self'", "https://fonts.gstatic.com"]
         }
     },
     crossOriginEmbedderPolicy: false,
