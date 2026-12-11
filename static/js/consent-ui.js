@@ -11,8 +11,15 @@
     const privatePage = /^\/(?:profile|verify|success|blocked)(?:\/|$)/.test(location.pathname);
     let choice;
     let eligibility;
-    let adsStarted = false;
+    let adsPushed = false;
+    let adsInitStarted = false;
     let analyticsStarted = false;
+    // 'google' once Google's Privacy & messaging CMP is detected on the page:
+    // Google then gates ad serving on its own consent message, so our banner
+    // must not double-gate advertising. Until Antonio publishes that message
+    // in AdSense (no CMP present), we fall back to our own advertising toggle
+    // exactly as before, so nothing regresses in the meantime.
+    let adsMode = 'pending';
 
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -39,15 +46,63 @@
         document.head.append(tracker);
     }
 
+    function pushAds() {
+        if (adsPushed) return;
+        adsPushed = true;
+        for (const slot of slots) {
+            slot.hidden = false;
+            try {
+                (window.adsbygoogle = window.adsbygoogle || []).push({});
+            } catch {
+                slot.hidden = true;
+            }
+        }
+    }
+
+    function googleCmpPresent() {
+        return typeof window.__tcfapi === 'function'
+            || !!window.googlefc
+            || !!document.querySelector('iframe[name="googlefcPresent"]');
+    }
+
+    function waitForGoogleCmp(timeoutMs) {
+        return new Promise(resolve => {
+            const started = Date.now();
+            const check = () => {
+                if (googleCmpPresent()) resolve(true);
+                else if (Date.now() - started >= timeoutMs) resolve(false);
+                else setTimeout(check, 100);
+            };
+            check();
+        });
+    }
+
+    function useGoogleConsent() {
+        adsMode = 'google';
+        // Advertising consent is Google's message now; hide our toggle so
+        // visitors are not asked twice. Analytics/essentials stay ours.
+        const row = advertising?.closest('.ad-consent-option');
+        if (row) row.hidden = true;
+        const intro = notice?.querySelector('p');
+        if (intro) {
+            intro.textContent = 'Disc-Tools uses essential storage for site features. You can also allow analytics with Umami. Advertising consent is handled by Google\u2019s message.';
+        }
+    }
+
     async function startAds() {
-        if (!live || !slots.length || !choice?.advertising || adsStarted) return;
+        if (!live || !slots.length || adsInitStarted) return;
+        adsInitStarted = true;
         eligibility ??= fetch('/api/alt-lookup/eligibility', {
             cache: 'no-store',
             signal: AbortSignal.timeout(8000),
         }).then(async response => response.ok && (await response.json()).isPremium === false)
             .catch(() => false);
-        if (!await eligibility || !choice?.advertising || adsStarted) return;
-        adsStarted = true;
+        // Premium (or eligibility unknown): no ad script at all, so Premium
+        // users never see Google's consent message either.
+        if (!await eligibility) {
+            adsMode = 'none';
+            return;
+        }
 
         const stylesheet = document.createElement('link');
         stylesheet.rel = 'stylesheet';
@@ -58,23 +113,34 @@
         });
         document.head.append(stylesheet);
 
-        const script = document.createElement('script');
-        script.async = true;
-        script.crossOrigin = 'anonymous';
-        script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6223306610300371';
-        script.addEventListener('load', async () => {
-            await stylesReady;
-            if (!choice?.advertising) return;
-            for (const slot of slots) {
-                slot.hidden = false;
-                try {
-                    (window.adsbygoogle = window.adsbygoogle || []).push({});
-                } catch {
-                    slot.hidden = true;
-                }
-            }
-        }, { once: true });
-        document.head.append(script);
+        // Load adsbygoogle early: Google's Privacy & messaging CMP rides on
+        // this script and can only show its GDPR message if it is present.
+        const scriptLoaded = await new Promise(resolve => {
+            const script = document.createElement('script');
+            script.async = true;
+            script.crossOrigin = 'anonymous';
+            script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6223306610300371';
+            script.addEventListener('load', () => resolve(true), { once: true });
+            script.addEventListener('error', () => resolve(false), { once: true });
+            document.head.append(script);
+        });
+        if (!scriptLoaded) {
+            adsMode = 'own';
+            adsInitStarted = false;
+            return;
+        }
+        await stylesReady;
+
+        if (await waitForGoogleCmp(3000)) {
+            useGoogleConsent();
+            // Google holds ad serving until its consent choice is made.
+            pushAds();
+        } else {
+            // Google message not published (yet) or not applicable to this
+            // visitor: keep the previous own-banner gate.
+            adsMode = 'own';
+            if (choice?.advertising) pushAds();
+        }
     }
 
     function toggleOptions(expanded) {
@@ -91,7 +157,7 @@
         try {
             localStorage.setItem(storageKey, JSON.stringify(choice));
         } catch {
-            if ((analyticsStarted && !choice.analytics) || (adsStarted && !choice.advertising)) {
+            if ((analyticsStarted && !choice.analytics) || (adsPushed && adsMode === 'own' && !choice.advertising)) {
                 // The preference could not be persisted, so reloads would restore the old choice.
                 document.querySelector('.ad-consent-policy').textContent = 'This browser could not save your choice. Clear site data to remove saved permissions.';
                 return;
@@ -100,12 +166,13 @@
         notice.hidden = true;
         toggleOptions(false);
         settings?.focus();
-        if ((adsStarted && !choice.advertising) || (analyticsStarted && !choice.analytics)) {
+        if ((adsPushed && adsMode === 'own' && !choice.advertising) || (analyticsStarted && !choice.analytics)) {
             location.reload();
             return;
         }
         startAnalytics();
-        void startAds();
+        if (adsMode === 'own' && choice.advertising) pushAds();
+        else void startAds();
     }
 
     settings?.addEventListener('click', () => {
@@ -115,15 +182,29 @@
     });
     select.addEventListener('click', () => toggleOptions(options.hidden));
     document.getElementById('save-ad-consent').addEventListener('click', () => saveChoice({
-        advertising: advertising.checked === true, analytics: analytics.checked === true,
+        advertising: adsMode === 'google' ? choice?.advertising === true : advertising.checked === true,
+        analytics: analytics.checked === true,
     }));
     notice.addEventListener('click', event => {
         const button = event.target.closest('[data-ad-consent]');
         if (!button) return;
         const enabled = button.dataset.adConsent === 'allow';
-        saveChoice({ analytics: enabled, advertising: enabled });
+        saveChoice({
+            analytics: enabled,
+            advertising: adsMode === 'google' ? (choice?.advertising ?? enabled) : enabled,
+        });
     });
-    notice.hidden = !!choice;
+
     startAnalytics();
-    void startAds();
+    if (live && slots.length && !choice) {
+        // Give Google's message a chance to appear before showing our banner,
+        // so EEA visitors do not get two banners at once. Cap the wait so the
+        // analytics banner still shows if eligibility/script is slow.
+        const showBanner = () => { notice.hidden = !!choice; };
+        const cap = new Promise(resolve => setTimeout(resolve, 6000));
+        void Promise.race([startAds(), cap]).then(showBanner, showBanner);
+    } else {
+        notice.hidden = !!choice;
+        void startAds();
+    }
 })();
