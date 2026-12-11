@@ -6,6 +6,7 @@ const router = express.Router();
 const db = require('../db');
 const authMiddleware = require('../middleware/auth');
 const { resolveSession } = authMiddleware;
+const { HOST_COOKIE, COOKIES, clearLegacyCookies } = require('../utils/cookies');
 
 const PROVIDERS = {
     github: {
@@ -107,12 +108,8 @@ router.get('/auth/:provider/login', requireAuth, (req, res) => {
     if (!clientId) return res.status(503).json({ error: `${p.name} OAuth not configured` });
 
     const state = crypto.randomBytes(16).toString('hex');
-    res.cookie('oauth_link_state', state, {
-        httpOnly: true, secure: true, sameSite: 'lax', maxAge: 10 * 60 * 1000
-    });
-    res.cookie('oauth_link_provider', provider, {
-        httpOnly: true, secure: true, sameSite: 'lax', maxAge: 10 * 60 * 1000
-    });
+    res.cookie(COOKIES.linkState, state, { ...HOST_COOKIE, maxAge: 10 * 60 * 1000 });
+    res.cookie(COOKIES.linkProvider, provider, { ...HOST_COOKIE, maxAge: 10 * 60 * 1000 });
     res.redirect(p.authorizeUrl(clientId, p.getRedirectUri(), state));
 });
 
@@ -125,17 +122,19 @@ router.get('/auth/:provider/callback', async (req, res) => {
     const { code, state } = req.query;
     if (!code) return res.status(400).send('No code provided');
 
-    const expectedState = req.cookies.oauth_link_state;
+    const expectedState = req.cookies[COOKIES.linkState];
     if (!expectedState || !state || expectedState !== state) {
         return res.status(403).send('Invalid state parameter');
     }
-    res.clearCookie('oauth_link_state', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
+    res.clearCookie(COOKIES.linkState, HOST_COOKIE);
+    clearLegacyCookies(res, ['oauth_link_state']);
 
-    const expectedProvider = req.cookies.oauth_link_provider;
+    const expectedProvider = req.cookies[COOKIES.linkProvider];
     if (expectedProvider !== provider) {
         return res.status(403).send('Provider mismatch');
     }
-    res.clearCookie('oauth_link_provider', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
+    res.clearCookie(COOKIES.linkProvider, HOST_COOKIE);
+    clearLegacyCookies(res, ['oauth_link_provider']);
 
     const session = await resolveSession(req);
     if (!session.user) return res.status(401).send('Invalid authentication');

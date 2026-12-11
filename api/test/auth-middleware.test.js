@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const csrfMiddleware = require('../middleware/csrf');
+const { COOKIES } = require('../utils/cookies');
 
 const secret = 'testsecret1234567890testsecret';
 process.env.JWT_SECRET = secret;
@@ -29,7 +30,7 @@ try {
 }
 
 const validToken = jwt.sign({ id: '123456789012345678' }, secret, { algorithm: 'HS256' });
-const revokedCookies = { token: validToken, session_id: '00000000-0000-4000-8000-000000000001' };
+const revokedCookies = { [COOKIES.token]: validToken, [COOKIES.sessionId]: '00000000-0000-4000-8000-000000000001' };
 
 function fakeReq(cookies) {
     return { cookies: cookies || {} };
@@ -55,7 +56,7 @@ describe('resolveSession', () => {
         queryImpl = async () => ({ rows: [{ '?column?': 1 }] });
         const result = await resolveSession(fakeReq(revokedCookies));
         assert.strictEqual(result.user.id, '123456789012345678');
-        assert.strictEqual(result.sessionId, revokedCookies.session_id);
+        assert.strictEqual(result.sessionId, revokedCookies[COOKIES.sessionId]);
     });
 
     it('rejects a revoked or expired session', async () => {
@@ -66,7 +67,7 @@ describe('resolveSession', () => {
     });
 
     it('rejects a token without a session id', async () => {
-        const result = await resolveSession(fakeReq({ token: validToken }));
+        const result = await resolveSession(fakeReq({ [COOKIES.token]: validToken }));
         assert.strictEqual(result.status, 401);
     });
 });
@@ -106,7 +107,7 @@ describe('protected partner route', () => {
                 resolve();
             });
         });
-        cookies = `token=${validToken}; session_id=${revokedCookies.session_id}`;
+        cookies = `${COOKIES.token}=${validToken}; ${COOKIES.sessionId}=${revokedCookies[COOKIES.sessionId]}`;
     });
 
     after(async () => {

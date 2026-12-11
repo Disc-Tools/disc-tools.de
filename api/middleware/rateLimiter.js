@@ -36,6 +36,7 @@ function sendDeveloperLimit(res, retryAfterSeconds) {
 const rateLimitMap = new Map();
 const RATE_LIMIT_WINDOW = 60 * 1000;
 const MAX_REQUESTS = 120;
+const IPV6_PREFIX_MULTIPLIER = 8;
 
 const PATH_LIMITS = [
     { tier: 'auth', paths: ['/api/auth/login', '/api/auth/callback', '/api/auth/logout'], max: 10, window: 60 * 1000 },
@@ -125,69 +126,74 @@ async function rateLimitMiddleware(req, res, next) {
     }
 
     const ip = getClientIp(req);
-    const rateLimitIp = getRateLimitKey(req);
+    const exactKey = ip;
+    const prefixKey = getRateLimitKey(req);
     // Express routing is case-insensitive and ignores trailing slashes. Normalize
     // before selecting a tier and bucket so /API/... cannot bypass a stricter cap.
     const normalizedPath = req.path.toLowerCase().replace(/\/+$/, '') || '/';
     const config = getLimitConfig(normalizedPath);
-    const mapKey = `ratelimit:${rateLimitIp}:${config.tier}`;
     const MAX_MEMORY_BUCKETS = 10000;
 
     const now = Date.now();
-    if (!rateLimitMap.has(mapKey)) {
-        if (rateLimitMap.size >= MAX_MEMORY_BUCKETS) {
-            let removed = 0;
-            for (const key of rateLimitMap.keys()) {
-                rateLimitMap.delete(key);
-                if (++removed >= 1000) break;
-            }
-        }
-        rateLimitMap.set(mapKey, []);
-    }
-    const timestamps = rateLimitMap.get(mapKey).filter(t => now - t < config.window);
-    let memoryCount;
-    if (timestamps.length >= config.max) {
-        memoryCount = config.max + 1;
-    } else {
-        timestamps.push(now);
-        memoryCount = timestamps.length;
-    }
-    rateLimitMap.set(mapKey, timestamps);
-
-    // Try Redis first if ready
-    if (redisClient && redisReady) {
-        try {
-            const count = await redisClient.incr(mapKey);
-            if (count === 1) {
-                await redisClient.pexpire(mapKey, config.window);
-            }
-            const effectiveCount = Math.max(count, memoryCount);
-            if (effectiveCount > config.max) {
-                const ttl = await redisClient.pttl(mapKey);
-                const retryAfter = Math.ceil((ttl > 0 ? ttl : config.window) / 1000);
-                console.warn(`[SECURITY] Rate limit (Redis) exceeded by IP: ${ip} on ${req.method} ${req.path} (${effectiveCount}/${config.max})`);
-                res.setHeader('Retry-After', String(retryAfter));
-                return res.status(429).json({
-                    error: 'Too many requests',
-                    retryAfterSeconds: retryAfter
-                });
-            }
-            return next();
-        } catch (e) {
-            // Fallback to in-memory on Redis error
-            console.warn('[RATE_LIMIT] Redis error, fallback to memory:', e.message);
-        }
+    const buckets = [{ key: exactKey, max: config.max }];
+    if (prefixKey !== exactKey) {
+        buckets.push({ key: prefixKey, max: config.max * IPV6_PREFIX_MULTIPLIER });
     }
 
-    // In-memory fallback (survives within process, but not across restarts - Redis is primary)
-    if (memoryCount > config.max) {
-        const retryAfter = Math.ceil((timestamps[0] + config.window - now) / 1000);
-        console.warn(`[SECURITY] Rate limit (memory) exceeded by IP: ${ip} on ${req.method} ${req.path} (${memoryCount}/${config.max})`);
-        res.setHeader('Retry-After', String(retryAfter));
-        return res.status(429).json({
-            error: 'Too many requests',
-            retryAfterSeconds: retryAfter
-        });
+    for (const bucket of buckets) {
+        const mapKey = `ratelimit:${bucket.key}:${config.tier}`;
+        if (!rateLimitMap.has(mapKey)) {
+            if (rateLimitMap.size >= MAX_MEMORY_BUCKETS) {
+                let removed = 0;
+                for (const key of rateLimitMap.keys()) {
+                    rateLimitMap.delete(key);
+                    if (++removed >= 1000) break;
+                }
+            }
+            rateLimitMap.set(mapKey, []);
+        }
+        const timestamps = rateLimitMap.get(mapKey).filter(t => now - t < config.window);
+        let memoryCount;
+        if (timestamps.length >= bucket.max) {
+            memoryCount = bucket.max + 1;
+        } else {
+            timestamps.push(now);
+            memoryCount = timestamps.length;
+        }
+        rateLimitMap.set(mapKey, timestamps);
+
+        if (redisClient && redisReady) {
+            try {
+                const count = await redisClient.incr(mapKey);
+                if (count === 1) {
+                    await redisClient.pexpire(mapKey, config.window);
+                }
+                const effectiveCount = Math.max(count, memoryCount);
+                if (effectiveCount > bucket.max) {
+                    const ttl = await redisClient.pttl(mapKey);
+                    const retryAfter = Math.ceil((ttl > 0 ? ttl : config.window) / 1000);
+                    console.warn(`[SECURITY] Rate limit (Redis) exceeded by IP: ${ip} on ${req.method} ${req.path} (${effectiveCount}/${bucket.max})`);
+                    res.setHeader('Retry-After', String(retryAfter));
+                    return res.status(429).json({
+                        error: 'Too many requests',
+                        retryAfterSeconds: retryAfter
+                    });
+                }
+                continue;
+            } catch (e) {
+                console.warn('[RATE_LIMIT] Redis error, fallback to memory:', e.message);
+            }
+        }
+
+        if (memoryCount > bucket.max) {
+            const retryAfter = Math.ceil((timestamps[0] + config.window - now) / 1000);
+            console.warn(`[SECURITY] Rate limit (memory) exceeded by IP: ${ip} on ${req.method} ${req.path} (${memoryCount}/${bucket.max})`);
+            res.setHeader('Retry-After', String(retryAfter));
+            return res.status(429).json({
+                error: 'Too many requests',
+                retryAfterSeconds: retryAfter
+            });
+        }
     }
 
     next();
