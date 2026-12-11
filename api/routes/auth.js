@@ -143,7 +143,8 @@ async function handleAuthCallback(req, res, developer = false) {
     if (!expectedState || !receivedState || expectedState !== receivedState) {
         return res.status(403).send('Invalid state parameter – possible CSRF attack.');
     }
-    res.clearCookie(stateCookie, developer ? DEVELOPER_COOKIE : { ...DEVELOPER_COOKIE, domain: '.disc-tools.de' });
+    res.clearCookie(stateCookie, DEVELOPER_COOKIE);
+    if (!developer) res.clearCookie(stateCookie, { ...DEVELOPER_COOKIE, domain: '.disc-tools.de' });
 
     try {
         const tokenResponse = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -225,6 +226,11 @@ async function handleAuthCallback(req, res, developer = false) {
             maxAge: 7 * 24 * 60 * 60 * 1000
         };
 
+        if (!developer) {
+            for (const name of ['token', 'discord_at', 'discord_refresh', 'session_id', 'redirect_to', 'oauth_state']) {
+                res.clearCookie(name, {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: '.disc-tools.de'});
+            }
+        }
         res.cookie('token', token, strictCookieOptions);
         res.cookie('discord_at', accessToken, cookieOptions);
         res.cookie('discord_refresh', refreshToken, cookieOptions);
@@ -249,6 +255,7 @@ async function handleAuthCallback(req, res, developer = false) {
             if (rawRedirect.startsWith('/') && !rawRedirect.includes('//')) redirectTo = rawRedirect;
             else if (/^https:\/\/(partner\.disc-tools\.de|disc-tools\.de|www\.disc-tools\.de|admin\.disc-tools\.de|dash\.disc-tools\.de)(\/|$)/.test(rawRedirect)) redirectTo = rawRedirect;
         }
+        res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
         res.clearCookie('redirect_to', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: '.disc-tools.de'});
         // Prevent open redirect to external domain – already validated
         res.redirect(redirectTo);
@@ -942,7 +949,6 @@ router.get('/me/refresh', rateLimitMiddleware, async (req, res) => {
             httpOnly: true,
             secure: true,
             sameSite: 'lax',
-            domain: '.disc-tools.de',
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
         res.json({ authenticated: true, user: safeUser });

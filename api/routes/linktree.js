@@ -135,6 +135,14 @@ async function checkPremium(userId) {
     }
 }
 
+async function requirePremiumUpload(req, res, next) {
+    if (!req.is('multipart/form-data')) return next();
+    if (!(await checkPremium(req.user.id))) {
+        return res.status(403).json({ error: 'Premium required to upload a background image.' });
+    }
+    next();
+}
+
 router.get('/linktree/profile', auth, async (req, res) => {
     try {
         const result = await db.query(
@@ -182,7 +190,7 @@ router.post('/linktree/profile/settings', auth, async (req, res) => {
     }
 });
 
-router.post('/linktree/profile', auth, uploadRateLimiter, limitConcurrentUploads, parseProfileUpload, async (req, res) => {
+router.post('/linktree/profile', auth, requirePremiumUpload, uploadRateLimiter, limitConcurrentUploads, parseProfileUpload, async (req, res) => {
     let client;
     let committed = false;
     try {
