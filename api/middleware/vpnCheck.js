@@ -1,7 +1,7 @@
 const axios = require('axios');
 const db = require('../db');
 const { hashIP, hashIPLegacy } = require('../utils/ip');
-const { getClientIp } = require('../utils/clientIp');
+const { getClientIp, getIpPrefix } = require('../utils/clientIp');
 const { resolveSession } = require('./auth');
 
 const vpnCache = new Map();
@@ -88,17 +88,22 @@ async function checkVpn(ip) {
     }
 }
 
+function getBanHashes(ip) {
+    const prefix = getIpPrefix(ip);
+    return [...new Set([hashIP(prefix), hashIPLegacy(prefix), hashIP(ip), hashIPLegacy(ip)])];
+}
+
 async function checkIpBanned(req, res, next) {
     const ip = getClientIp(req);
     if (ip === '::1' || ip === '127.0.0.1') return next();
 
-    const hmacHash = hashIP(ip);
-    const legacyHash = hashIPLegacy(ip);
+    const hashes = getBanHashes(ip);
+    const params = hashes.map((_, index) => `$${index + 1}`).join(', ');
 
     try {
         const result = await db.query(
-            'SELECT user_id FROM blocked_ips WHERE ip_hash IN ($1, $2) LIMIT 1',
-            [hmacHash, legacyHash]
+            `SELECT user_id FROM blocked_ips WHERE ip_hash IN (${params}) LIMIT 1`,
+            hashes
         );
         if (result.rows.length > 0) {
             console.warn(`[IP BANNED] ${req.method} ${req.path} from ${ip} (user ${result.rows[0].user_id})`);
@@ -120,12 +125,12 @@ async function vpnMiddleware(req, res, next) {
     // Check IP ban first (applies to everyone, even logged-in)
     const ip = getClientIp(req);
     if (ip !== '::1' && ip !== '127.0.0.1') {
-        const hmacHash = hashIP(ip);
-        const legacyHash = hashIPLegacy(ip);
+        const hashes = getBanHashes(ip);
+        const params = hashes.map((_, index) => `$${index + 1}`).join(', ');
         try {
             const banResult = await db.query(
-                'SELECT user_id FROM blocked_ips WHERE ip_hash IN ($1, $2) LIMIT 1',
-                [hmacHash, legacyHash]
+                `SELECT user_id FROM blocked_ips WHERE ip_hash IN (${params}) LIMIT 1`,
+                hashes
             );
             if (banResult.rows.length > 0) {
                 console.warn(`[IP BANNED] ${req.method} ${req.path} from ${ip} (user ${banResult.rows[0].user_id})`);

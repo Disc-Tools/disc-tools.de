@@ -1,12 +1,8 @@
 const { isIP } = require('node:net');
 
 function getClientIp(req) {
-    const peer = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
-    if (peer === '127.0.0.1' || peer === '::1') {
-        const proxyIp = String(req.headers['x-real-ip'] || '').trim().replace(/^::ffff:/, '');
-        if (isIP(proxyIp)) return proxyIp;
-    }
-    return isIP(peer) ? peer : 'unknown';
+    const ip = String(req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+    return isIP(ip) ? ip : 'unknown';
 }
 
 function ipv6Prefix(ip) {
@@ -24,8 +20,12 @@ function ipv6Prefix(ip) {
     return 'v6:' + bytes.map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function getRateLimitKey(req) {
-    return ipv6Prefix(getClientIp(req));
+function getIpPrefix(ip) {
+    return ipv6Prefix(ip);
 }
 
-module.exports = { getClientIp, getRateLimitKey };
+function getRateLimitKey(req) {
+    return getIpPrefix(getClientIp(req));
+}
+
+module.exports = { getClientIp, getIpPrefix, getRateLimitKey };

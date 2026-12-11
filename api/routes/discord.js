@@ -11,7 +11,7 @@ const GUILD_ID = process.env.GUILD_ID || '1502369884322136326';
 const { discordFetch, apiCache } = require('../utils/discord');
 const { hashIP, hashIPLegacy } = require('../utils/ip');
 const db = require('../db');
-const { getClientIp } = require('../utils/clientIp');
+const { getClientIp, getIpPrefix } = require('../utils/clientIp');
 
 async function refreshDiscordToken(refreshToken) {
     const r = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -45,7 +45,6 @@ router.get('/user/guilds', authMiddleware, async (req, res) => {
             const fresh = await refreshDiscordToken(refreshToken);
             const cookieOptions = {
                 httpOnly: true, secure: true, sameSite: 'lax',
-                domain: '.disc-tools.de',
                 maxAge: 7 * 24 * 60 * 60 * 1000
             };
             res.cookie('discord_at', fresh.access_token, cookieOptions);
@@ -181,11 +180,12 @@ router.get('/security/ban-check', async (req, res) => {
     }
 
     try {
-        const hmacHash = hashIP(ip);
-        const legacyHash = hashIPLegacy(ip);
+        const prefix = getIpPrefix(ip);
+        const hashes = [...new Set([hashIP(prefix), hashIPLegacy(prefix), hashIP(ip), hashIPLegacy(ip)])];
+        const params = hashes.map((_, index) => `$${index + 1}`).join(', ');
         const result = await db.query(
-            'SELECT user_id FROM blocked_ips WHERE ip_hash IN ($1, $2) LIMIT 1',
-            [hmacHash, legacyHash]
+            `SELECT user_id FROM blocked_ips WHERE ip_hash IN (${params}) LIMIT 1`,
+            hashes
         );
         res.json({ isBanned: result.rows.length > 0 });
     } catch (err) {

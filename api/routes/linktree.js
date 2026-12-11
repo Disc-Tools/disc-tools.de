@@ -55,9 +55,11 @@ function limitConcurrentUploads(req, res, next) {
     activeUploads++;
     activeUploadsByUser.set(userId, userUploads + 1);
     let released = false;
+    let deadline;
     const release = () => {
         if (released) return;
         released = true;
+        clearTimeout(deadline);
         activeUploads--;
         const remaining = (activeUploadsByUser.get(userId) || 1) - 1;
         if (remaining > 0) {
@@ -66,6 +68,11 @@ function limitConcurrentUploads(req, res, next) {
             activeUploadsByUser.delete(userId);
         }
     };
+    deadline = setTimeout(() => {
+        release();
+        req.destroy();
+    }, 30 * 1000);
+    deadline.unref?.();
     res.on('finish', release);
     res.on('close', release);
     next();
