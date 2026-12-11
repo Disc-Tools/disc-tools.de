@@ -41,13 +41,13 @@ const RATE_LIMIT_WINDOW = 60 * 1000;
 const MAX_REQUESTS = 120;
 
 const PATH_LIMITS = [
-    { paths: ['/api/auth/login', '/api/auth/callback', '/api/auth/logout'], max: 10, window: 60 * 1000 },
-    { paths: ['/api/lookup', '/api/discord/guilds', '/api/discord/users'], max: 30, window: 60 * 1000 },
-    { paths: ['/api/collectibles'], max: 10, window: 60 * 1000 },
-    { paths: ['/api/topgg/webhook'], max: 30, window: 60 * 1000 },
-    { paths: ['/api/username-history'], max: 10, window: 60 * 1000 },
-    { paths: ['/api/user-lookup'], max: 10, window: 60 * 1000 },
-    { paths: ['/api/webhook-manager'], max: 20, window: 60 * 1000 },
+    { tier: 'auth', paths: ['/api/auth/login', '/api/auth/callback', '/api/auth/logout'], max: 10, window: 60 * 1000 },
+    { tier: 'lookup', paths: ['/api/lookup', '/api/discord/guilds', '/api/discord/users'], max: 30, window: 60 * 1000 },
+    { tier: 'collectibles', paths: ['/api/collectibles'], max: 10, window: 60 * 1000 },
+    { tier: 'topgg', paths: ['/api/topgg/webhook'], max: 30, window: 60 * 1000 },
+    { tier: 'username-history', paths: ['/api/username-history'], max: 10, window: 60 * 1000 },
+    { tier: 'user-lookup', paths: ['/api/user-lookup'], max: 10, window: 60 * 1000 },
+    { tier: 'webhook-manager', paths: ['/api/webhook-manager'], max: 20, window: 60 * 1000 },
 ];
 
 function getLimitConfig(path) {
@@ -56,7 +56,7 @@ function getLimitConfig(path) {
             return cfg;
         }
     }
-    return { max: MAX_REQUESTS, window: RATE_LIMIT_WINDOW };
+    return { tier: 'default', max: MAX_REQUESTS, window: RATE_LIMIT_WINDOW };
 }
 
 const CLEANUP_INTERVAL = 5 * 60 * 1000;
@@ -133,16 +133,29 @@ async function rateLimitMiddleware(req, res, next) {
     // before selecting a tier and bucket so /API/... cannot bypass a stricter cap.
     const normalizedPath = req.path.toLowerCase().replace(/\/+$/, '') || '/';
     const config = getLimitConfig(normalizedPath);
-    const mapKey = `ratelimit:${ip}:${normalizedPath}`;
+    const mapKey = `ratelimit:${ip}:${config.tier}`;
+    const MAX_MEMORY_BUCKETS = 10000;
 
     const now = Date.now();
     if (!rateLimitMap.has(mapKey)) {
+        if (rateLimitMap.size >= MAX_MEMORY_BUCKETS) {
+            let removed = 0;
+            for (const key of rateLimitMap.keys()) {
+                rateLimitMap.delete(key);
+                if (++removed >= 1000) break;
+            }
+        }
         rateLimitMap.set(mapKey, []);
     }
     const timestamps = rateLimitMap.get(mapKey).filter(t => now - t < config.window);
-    timestamps.push(now);
+    let memoryCount;
+    if (timestamps.length >= config.max) {
+        memoryCount = config.max + 1;
+    } else {
+        timestamps.push(now);
+        memoryCount = timestamps.length;
+    }
     rateLimitMap.set(mapKey, timestamps);
-    const memoryCount = timestamps.length;
 
     // Try Redis first if ready
     if (redisClient && redisReady) {

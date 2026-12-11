@@ -38,20 +38,32 @@ function isWebp(buffer) {
     return hasImageChunk && offset === buffer.length;
 }
 
-const MAX_CONCURRENT_UPLOADS = 4;
+const MAX_CONCURRENT_UPLOADS = 8;
+const MAX_CONCURRENT_UPLOADS_PER_USER = 1;
 let activeUploads = 0;
+const activeUploadsByUser = new Map();
 function limitConcurrentUploads(req, res, next) {
     if (!req.is('multipart/form-data')) return next();
-    if (activeUploads >= MAX_CONCURRENT_UPLOADS) {
+    const userId = req.user?.id;
+    if (!userId) return next();
+    const userUploads = activeUploadsByUser.get(userId) || 0;
+    if (activeUploads >= MAX_CONCURRENT_UPLOADS || userUploads >= MAX_CONCURRENT_UPLOADS_PER_USER) {
         res.set('Retry-After', '5');
         return res.status(503).json({ error: 'Too many background uploads in progress. Please try again shortly.' });
     }
     activeUploads++;
+    activeUploadsByUser.set(userId, userUploads + 1);
     let released = false;
     const release = () => {
         if (released) return;
         released = true;
         activeUploads--;
+        const remaining = (activeUploadsByUser.get(userId) || 1) - 1;
+        if (remaining > 0) {
+            activeUploadsByUser.set(userId, remaining);
+        } else {
+            activeUploadsByUser.delete(userId);
+        }
     };
     res.on('finish', release);
     res.on('close', release);
