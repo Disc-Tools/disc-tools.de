@@ -3,6 +3,16 @@ const router = express.Router();
 const db = require('../db');
 const auth = require('../middleware/auth');
 const multer = require('multer');
+const { rateLimit } = require('express-rate-limit');
+
+const uploadRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: req => req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.ip,
+    validate: { keyGeneratorIpFallback: false }
+});
 
 const uploadBackground = multer({
     storage: multer.memoryStorage(),
@@ -152,7 +162,7 @@ router.post('/linktree/profile/settings', auth, async (req, res) => {
     }
 });
 
-router.post('/linktree/profile', auth, limitConcurrentUploads, parseProfileUpload, async (req, res) => {
+router.post('/linktree/profile', auth, uploadRateLimiter, limitConcurrentUploads, parseProfileUpload, async (req, res) => {
     let client;
     let committed = false;
     try {
