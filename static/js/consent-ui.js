@@ -89,6 +89,67 @@
         }
     }
 
+    // Pushing ad units before the visitor answers Google's message burns
+    // them: AdSense no-fills pre-consent and never retries that <ins>, so
+    // the slot stayed empty until a manual reload (when consent was
+    // already stored). Wait for the TCF consent state to settle, then push
+    // once -- the same state a reload would push in, without reloading.
+    function pushAdsWhenGoogleConsentReady() {
+        let settled = false;
+        const pushOnce = () => {
+            if (settled) return;
+            settled = true;
+            // Let Google persist the choice and update its internal
+            // consent state before requesting ads.
+            setTimeout(pushAds, 350);
+        };
+        const onTcData = (tcData, success) => {
+            if (!success || !tcData) return;
+            // gdprApplies === false: no message will show, serve normally.
+            // 'tcloaded': consent already stored (returning visitor).
+            // 'useractioncomplete': visitor just answered the message,
+            // consent or not -- AdSense itself decides personalized vs
+            // limited/no ads from the TC string; we just request fill.
+            // 'cmpuishown': message is up, keep waiting.
+            if (tcData.gdprApplies === false
+                || tcData.eventStatus === 'tcloaded'
+                || tcData.eventStatus === 'useractioncomplete') {
+                pushOnce();
+            }
+        };
+        try {
+            if (typeof window.__tcfapi === 'function') {
+                window.__tcfapi('addEventListener', 2, onTcData);
+            }
+        } catch {
+            // Polling below still applies.
+        }
+        // Fallback in case the TCF listener never fires (stub/blocked):
+        // poll getTCData. Only a settled status pushes, never while the
+        // message is shown. Gives up after 2 minutes, so a visitor who
+        // ignores the message just gets no ads this pageview -- and there
+        // is no reload, so no reload loop is possible.
+        const started = Date.now();
+        const poll = () => {
+            if (settled || adsPushed) return;
+            if (Date.now() - started > 120000) return;
+            try {
+                if (typeof window.__tcfapi === 'function') {
+                    window.__tcfapi('getTCData', 2, onTcData);
+                } else if (!googleCmpPresent()) {
+                    // CMP vanished (blocked after load): own-banner gate.
+                    adsMode = 'own';
+                    if (choice?.advertising) pushOnce();
+                    return;
+                }
+            } catch {
+                // Keep polling.
+            }
+            if (!settled) setTimeout(poll, 500);
+        };
+        setTimeout(poll, 500);
+    }
+
     async function startAds() {
         if (!live || !slots.length || adsInitStarted) return;
         adsInitStarted = true;
@@ -133,8 +194,9 @@
 
         if (await waitForGoogleCmp(3000)) {
             useGoogleConsent();
-            // Google holds ad serving until its consent choice is made.
-            pushAds();
+            // Do not push yet: units pushed before the consent choice is
+            // made get no-filled and never retry. Push once it settles.
+            pushAdsWhenGoogleConsentReady();
         } else {
             // Google message not published (yet) or not applicable to this
             // visitor: keep the previous own-banner gate.
