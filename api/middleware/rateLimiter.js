@@ -88,11 +88,33 @@ try {
         enableOfflineQueue: false,
         maxRetriesPerRequest: 1,
         connectTimeout: 1000,
+        commandTimeout: 1000,
         retryStrategy: () => null
     });
-    redisClient.on('ready', () => { redisReady = true; });
-    redisClient.on('error', () => { redisReady = false; });
-    redisClient.on('close', () => { redisReady = false; });
+    let reconnectTimer = null;
+    const scheduleReconnect = () => {
+        if (reconnectTimer || redisReady) return;
+        reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            if (redisReady || !['close', 'end'].includes(redisClient.status)) return;
+            redisClient.connect().catch(() => { redisReady = false; });
+        }, 2000);
+        reconnectTimer.unref?.();
+    };
+    redisClient.on('ready', () => {
+        redisReady = true;
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
+    });
+    redisClient.on('error', () => {
+        if (!['ready', 'connect', 'connecting'].includes(redisClient.status)) {
+            redisReady = false;
+            scheduleReconnect();
+        }
+    });
+    redisClient.on('close', () => { redisReady = false; scheduleReconnect(); });
     // Try to connect but don't block startup
     redisClient.connect().catch(() => { redisReady = false; });
 } catch (e) {
@@ -113,6 +135,15 @@ async function rateLimitMiddleware(req, res, next) {
     const config = getLimitConfig(normalizedPath);
     const mapKey = `ratelimit:${ip}:${normalizedPath}`;
 
+    const now = Date.now();
+    if (!rateLimitMap.has(mapKey)) {
+        rateLimitMap.set(mapKey, []);
+    }
+    const timestamps = rateLimitMap.get(mapKey).filter(t => now - t < config.window);
+    timestamps.push(now);
+    rateLimitMap.set(mapKey, timestamps);
+    const memoryCount = timestamps.length;
+
     // Try Redis first if ready
     if (redisClient && redisReady) {
         try {
@@ -120,10 +151,11 @@ async function rateLimitMiddleware(req, res, next) {
             if (count === 1) {
                 await redisClient.pexpire(mapKey, config.window);
             }
-            if (count > config.max) {
+            const effectiveCount = Math.max(count, memoryCount);
+            if (effectiveCount > config.max) {
                 const ttl = await redisClient.pttl(mapKey);
                 const retryAfter = Math.ceil((ttl > 0 ? ttl : config.window) / 1000);
-                console.warn(`[SECURITY] Rate limit (Redis) exceeded by IP: ${ip} on ${req.method} ${req.path} (${count}/${config.max})`);
+                console.warn(`[SECURITY] Rate limit (Redis) exceeded by IP: ${ip} on ${req.method} ${req.path} (${effectiveCount}/${config.max})`);
                 res.setHeader('Retry-After', String(retryAfter));
                 return res.status(429).json({
                     error: 'Too many requests',
@@ -134,22 +166,13 @@ async function rateLimitMiddleware(req, res, next) {
         } catch (e) {
             // Fallback to in-memory on Redis error
             console.warn('[RATE_LIMIT] Redis error, fallback to memory:', e.message);
-            redisReady = false;
         }
     }
 
     // In-memory fallback (survives within process, but not across restarts - Redis is primary)
-    const now = Date.now();
-    if (!rateLimitMap.has(mapKey)) {
-        rateLimitMap.set(mapKey, []);
-    }
-
-    let timestamps = rateLimitMap.get(mapKey);
-    timestamps = timestamps.filter(t => now - t < config.window);
-
-    if (timestamps.length >= config.max) {
+    if (memoryCount > config.max) {
         const retryAfter = Math.ceil((timestamps[0] + config.window - now) / 1000);
-        console.warn(`[SECURITY] Rate limit (memory) exceeded by IP: ${ip} on ${req.method} ${req.path}`);
+        console.warn(`[SECURITY] Rate limit (memory) exceeded by IP: ${ip} on ${req.method} ${req.path} (${memoryCount}/${config.max})`);
         res.setHeader('Retry-After', String(retryAfter));
         return res.status(429).json({
             error: 'Too many requests',
@@ -157,8 +180,6 @@ async function rateLimitMiddleware(req, res, next) {
         });
     }
 
-    timestamps.push(now);
-    rateLimitMap.set(mapKey, timestamps);
     next();
 }
 

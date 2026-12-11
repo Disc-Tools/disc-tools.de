@@ -37,10 +37,11 @@ router.delete('/sessions/:id', auth, async (req, res) => {
             return res.status(404).json({ error: 'Session not found' });
         }
         if (req.cookies.session_id === result.rows[0].session_id) {
-            res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'strict', path:'/'});
-            res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
-            res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/'});
-            res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'strict', path:'/'});
+            const cookieDomain = '.disc-tools.de';
+            res.clearCookie('token', {httpOnly:true, secure:true, sameSite:'strict', path:'/', domain: cookieDomain});
+            res.clearCookie('discord_at', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: cookieDomain});
+            res.clearCookie('discord_refresh', {httpOnly:true, secure:true, sameSite:'lax', path:'/', domain: cookieDomain});
+            res.clearCookie('session_id', {httpOnly:true, secure:true, sameSite:'strict', path:'/', domain: cookieDomain});
         }
         res.json({ success: true });
     } catch (e) {

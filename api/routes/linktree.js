@@ -11,10 +11,41 @@ const uploadBackground = multer({
 
 function isWebp(buffer) {
     if (!Buffer.isBuffer(buffer) || buffer.length < 20 || buffer.length > 2 * 1024 * 1024) return false;
-    return buffer.toString('ascii', 0, 4) === 'RIFF' &&
-        buffer.readUInt32LE(4) + 8 === buffer.length &&
-        buffer.toString('ascii', 8, 12) === 'WEBP' &&
-        ['VP8 ', 'VP8L', 'VP8X'].includes(buffer.toString('ascii', 12, 16));
+    if (buffer.toString('latin1', 0, 4) !== 'RIFF') return false;
+    if (buffer.readUInt32LE(4) + 8 !== buffer.length) return false;
+    if (buffer.toString('latin1', 8, 12) !== 'WEBP') return false;
+
+    let offset = 12;
+    let hasImageChunk = false;
+    while (offset + 8 <= buffer.length) {
+        const chunkType = buffer.toString('latin1', offset, offset + 4);
+        const chunkSize = buffer.readUInt32LE(offset + 4);
+        const dataStart = offset + 8;
+        if (chunkSize > buffer.length - dataStart) return false;
+        if (chunkType === 'VP8 ' || chunkType === 'VP8L' || chunkType === 'VP8X') hasImageChunk = true;
+        offset = dataStart + chunkSize + (chunkSize % 2);
+    }
+    return hasImageChunk && offset === buffer.length;
+}
+
+const MAX_CONCURRENT_UPLOADS = 4;
+let activeUploads = 0;
+function limitConcurrentUploads(req, res, next) {
+    if (!req.is('multipart/form-data')) return next();
+    if (activeUploads >= MAX_CONCURRENT_UPLOADS) {
+        res.set('Retry-After', '5');
+        return res.status(503).json({ error: 'Too many background uploads in progress. Please try again shortly.' });
+    }
+    activeUploads++;
+    let released = false;
+    const release = () => {
+        if (released) return;
+        released = true;
+        activeUploads--;
+    };
+    res.on('finish', release);
+    res.on('close', release);
+    next();
 }
 
 function parseProfileUpload(req, res, next) {
@@ -121,7 +152,7 @@ router.post('/linktree/profile/settings', auth, async (req, res) => {
     }
 });
 
-router.post('/linktree/profile', auth, parseProfileUpload, async (req, res) => {
+router.post('/linktree/profile', auth, limitConcurrentUploads, parseProfileUpload, async (req, res) => {
     let client;
     let committed = false;
     try {
