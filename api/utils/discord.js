@@ -56,6 +56,11 @@ async function discordFetch(url, token, type = '', maxRetries = 2) {
                 const retryAfter = (data.retry_after || 1) * 1000;
                 setCache(rateLimitCache, cacheKey, Date.now() + retryAfter);
                 console.warn(`[RATE LIMIT] ${url} - Retrying in ${retryAfter}ms`);
+                if (i === maxRetries) {
+                    const err = new Error('Discord API rate limit retries exhausted');
+                    err.response = { status: 429, data };
+                    throw err;
+                }
                 await new Promise(r => setTimeout(r, retryAfter));
                 continue;
             }
