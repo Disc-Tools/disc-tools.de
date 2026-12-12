@@ -19,12 +19,30 @@ const ADMIN_ROLES = ['1503064097040629891', '1503064197704061109', '154880304464
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const UPLOADS_DIR = path.join(__dirname, '../../uploads/gifs');
+
+// Resolve a candidate path and only return it if it stays inside UPLOADS_DIR.
+// Guards against path traversal via uncontrolled data (CodeQL js/path-injection).
+function safeUploadPath(candidate) {
+    if (!candidate || typeof candidate !== 'string') return null;
+    const base = path.resolve(UPLOADS_DIR);
+    const resolved = path.resolve(base, candidate);
+    if (!resolved.startsWith(base + path.sep)) return null;
+    return resolved;
+}
+
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const MAX_DIMENSION = 1920;
 
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-        const userDir = path.join(UPLOADS_DIR, req.user.id);
+        const userId = String((req.user && req.user.id) || '');
+        if (!/^\d{17,20}$/.test(userId)) {
+            return cb(new Error('Invalid user'));
+        }
+        const userDir = safeUploadPath(userId);
+        if (!userDir) {
+            return cb(new Error('Invalid upload path'));
+        }
         fs.mkdirSync(userDir, { recursive: true });
         cb(null, userDir);
     },
@@ -172,26 +190,30 @@ router.post('/gifs/upload', auth, (req, res, next) => {
         next();
     });
 }, async (req, res) => {
+    let uploadPath = null;
     try {
         if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
+        uploadPath = safeUploadPath(req.file.path);
+        if (!uploadPath) return res.status(400).json({ error: 'Invalid upload path' });
+
         const { name, tags, nsfw } = req.body;
         if (!name || name.trim().length === 0 || name.length > 100) {
-            fs.unlinkSync(req.file.path);
+            fs.unlinkSync(uploadPath);
             return res.status(400).json({ error: 'Name is required (max 100 chars)' });
         }
 
         let dimensions;
         try {
-            const stream = fs.createReadStream(req.file.path);
+            const stream = fs.createReadStream(uploadPath);
             dimensions = await probe(stream);
         } catch (e) {
-            fs.unlinkSync(req.file.path);
+            fs.unlinkSync(uploadPath);
             return res.status(400).json({ error: 'Invalid or corrupted GIF' });
         }
 
         if (dimensions.width > MAX_DIMENSION || dimensions.height > MAX_DIMENSION) {
-            fs.unlinkSync(req.file.path);
+            fs.unlinkSync(uploadPath);
             return res.status(400).json({ error: `Dimensions exceed ${MAX_DIMENSION}px` });
         }
 
@@ -232,7 +254,7 @@ router.post('/gifs/upload', auth, (req, res, next) => {
         });
     } catch (err) {
         console.error('[GIFS UPLOAD]', err);
-        if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        if (uploadPath && fs.existsSync(uploadPath)) fs.unlinkSync(uploadPath);
         res.status(500).json({ error: 'Upload failed' });
     }
 });
@@ -448,8 +470,8 @@ router.post('/gifs/:id/reject', internalAuth, async (req, res) => {
         }
 
         // Delete the file from disk
-        const filePath = path.join(UPLOADS_DIR, result.rows[0].storage_path);
-        if (fs.existsSync(filePath)) {
+        const filePath = safeUploadPath(result.rows[0].storage_path);
+        if (filePath && fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
         }
 
@@ -513,8 +535,8 @@ router.post('/gifs/:id/delete', auth, async (req, res) => {
         }
 
         // Delete file
-        const filePath = path.join(UPLOADS_DIR, gif.storage_path);
-        if (fs.existsSync(filePath)) {
+        const filePath = safeUploadPath(gif.storage_path);
+        if (filePath && fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
         }
 
