@@ -7,6 +7,28 @@ const path = require('path');
 const fs = require('fs');
 const db = require('../db');
 const auth = require('../middleware/auth');
+const { rateLimit } = require('express-rate-limit');
+const { getRateLimitKey } = require('../utils/clientIp');
+
+// GIF uploads write up to 8MB to disk; cap them hard (CodeQL js/missing-rate-limiting).
+const uploadRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: req => getRateLimitKey(req),
+    validate: { keyGeneratorIpFallback: false }
+});
+
+// Other mutating gif routes (moderation/report/delete) also touch disk/DB.
+const writeRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: req => getRateLimitKey(req),
+    validate: { keyGeneratorIpFallback: false }
+});
 
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
 const INTERNAL_SECRET = process.env.GIFS_INTERNAL_SECRET;
@@ -176,7 +198,7 @@ function calculateAge(birthday) {
 }
 
 // POST /api/gifs/upload
-router.post('/gifs/upload', auth, (req, res, next) => {
+router.post('/gifs/upload', uploadRateLimiter, auth, (req, res, next) => {
     upload.single('file')(req, res, (err) => {
         if (err) {
             if (err instanceof multer.MulterError) {
@@ -431,7 +453,7 @@ router.get('/gifs/:id', async (req, res) => {
 });
 
 // POST /api/gifs/:id/approve (internal)
-router.post('/gifs/:id/approve', internalAuth, async (req, res) => {
+router.post('/gifs/:id/approve', writeRateLimiter, internalAuth, async (req, res) => {
     try {
         if (!UUID_REGEX.test(req.params.id)) return res.status(404).json({ error: 'GIF not found' });
         const result = await db.query(
@@ -453,7 +475,7 @@ router.post('/gifs/:id/approve', internalAuth, async (req, res) => {
 });
 
 // POST /api/gifs/:id/reject (internal)
-router.post('/gifs/:id/reject', internalAuth, async (req, res) => {
+router.post('/gifs/:id/reject', writeRateLimiter, internalAuth, async (req, res) => {
     try {
         if (!UUID_REGEX.test(req.params.id)) return res.status(404).json({ error: 'GIF not found' });
         const { reason, moderator_id } = req.body;
@@ -483,7 +505,7 @@ router.post('/gifs/:id/reject', internalAuth, async (req, res) => {
 });
 
 // POST /api/gifs/:id/report
-router.post('/gifs/:id/report', auth, async (req, res) => {
+router.post('/gifs/:id/report', writeRateLimiter, auth, async (req, res) => {
     try {
         if (!UUID_REGEX.test(req.params.id)) return res.status(404).json({ error: 'GIF not found' });
         const { reason } = req.body;
@@ -514,7 +536,7 @@ router.post('/gifs/:id/report', auth, async (req, res) => {
 });
 
 // POST /api/gifs/:id/delete
-router.post('/gifs/:id/delete', auth, async (req, res) => {
+router.post('/gifs/:id/delete', writeRateLimiter, auth, async (req, res) => {
     try {
         if (!UUID_REGEX.test(req.params.id)) return res.status(404).json({ error: 'GIF not found' });
         const result = await db.query(
@@ -550,7 +572,7 @@ router.post('/gifs/:id/delete', auth, async (req, res) => {
 });
 
 // POST /api/user/birthday
-router.post('/user/birthday', auth, async (req, res) => {
+router.post('/user/birthday', writeRateLimiter, auth, async (req, res) => {
     try {
         const { birthday } = req.body;
         if (!birthday || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
