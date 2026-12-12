@@ -17,7 +17,8 @@
         '/api/users/', '/api/user-lookup/', '/api/user-safety/',
         '/api/server-lookup/', '/api/invite-lookup/', '/api/alt-lookup/',
         '/api/avatar-cdn/', '/api/collectibles/', '/api/emoji-stealer/',
-        '/api/username-history/', '/api/webhook-manager/', '/api/color-picker/'
+        '/api/username-history/', '/api/webhook-manager/', '/api/color-picker/',
+        '/api/server-icon/', '/api/username-check/'
     ];
     const EXCLUDED = ['/eligibility', '/stats'];
     // These fire reads on page load; only writes mean the user did something.

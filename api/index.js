@@ -83,6 +83,7 @@ const snooperRoutes = require('./routes/snooper');
 const sessionsRoutes = require('./routes/sessions');
 const webhookManagerRoutes = require('./routes/webhookManager');
 const userSafetyRoutes = require('./routes/userSafety');
+const newToolsRoutes = require('./routes/newTools');
 
 // Register routes
 app.use('/', tiktokRoutes);
@@ -100,6 +101,7 @@ app.use('/', snooperRoutes);
 app.use('/api', sessionsRoutes);
 app.use('/api/webhook-manager', webhookManagerRoutes);
 app.use('/api', userSafetyRoutes);
+app.use('/api', newToolsRoutes);
 
 // --- Team Endpoint ---
 const db = require('./db');

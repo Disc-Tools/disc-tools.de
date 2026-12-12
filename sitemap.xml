@@ -266,6 +266,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://disc-tools.de/tools/colored-text/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://disc-tools.de/tools/embed-builder/</loc>
     <lastmod>2026-11-15</lastmod>
     <priority>0.8</priority>
@@ -296,6 +301,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://disc-tools.de/tools/server-icon/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://disc-tools.de/tools/snowflake-decoder/</loc>
     <lastmod>2026-11-14</lastmod>
     <priority>0.8</priority>
@@ -313,6 +323,11 @@
   <url>
     <loc>https://disc-tools.de/tools/username-history/</loc>
     <lastmod>2026-11-14</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://disc-tools.de/tools/username-checker/</loc>
+    <lastmod>2026-12-12</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
