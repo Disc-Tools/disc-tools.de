@@ -135,6 +135,11 @@
     color: var(--muted);
     font-size: 12px;
 }
+.account-compromised {
+    border-color: rgba(240, 178, 50, 0.45);
+    background: rgba(240, 178, 50, 0.08);
+}
+.account-compromised h3 { color: #f0b232; margin-bottom: 0; }
 
 .alt-flags {
     display: flex;

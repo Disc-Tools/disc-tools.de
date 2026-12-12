@@ -108,6 +108,28 @@
         return '#ed4245';
     }
 
+    function formatCompromisedDate(compromised) {
+        if (!compromised || !compromised.compromisedAt) return '';
+        var date = new Date(compromised.compromisedAt);
+        if (isNaN(date.getTime())) return '';
+        var options = { timeZone: 'Europe/Berlin', day: 'numeric', month: 'short', year: 'numeric' };
+        if (compromised.hasTime !== false) {
+            options.hour = '2-digit';
+            options.minute = '2-digit';
+            options.hour12 = false;
+        }
+        return new Intl.DateTimeFormat('en-GB', options).format(date);
+    }
+
+    function renderCompromised(safety) {
+        var when = safety ? formatCompromisedDate(safety.compromised) : '';
+        if (!when) return '';
+        return '<div class="account-safety account-compromised" role="note">' +
+            '<h3><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Last compromised: ' + esc(when) + '</h3>' +
+            '<p>Reported by the Disc-Tools team. Be careful with links, files and DMs from this account around that time.</p>' +
+        '</div>';
+    }
+
     function renderSafetyFlags(safety) {
         if (!safety || !safety.marked || !Array.isArray(safety.flags) || safety.flags.length === 0) return '';
         var marks = safety.flags.map(function (flag) {
@@ -197,6 +219,7 @@
                 '<section class="result-details" aria-labelledby="checker-details">' +
                     '<h2 id="checker-details">Account details</h2>' +
                     renderSafetyFlags(u._safety) +
+                    renderCompromised(u._safety) +
                     '<div class="alt-section">' +
                         '<h3 class="result-links-title"><i class="fa-solid fa-scale-balanced"></i> Score factors</h3>' +
                         '<ul class="alt-factor-list">' + factorItems + '</ul>' +

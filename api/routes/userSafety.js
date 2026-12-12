@@ -82,6 +82,16 @@ async function isTeamMember(userId) {
             ON user_safety_flags(target_user_id, category)
             WHERE resolved_at IS NULL
         `);
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS compromised_users (
+                user_id VARCHAR(20) PRIMARY KEY,
+                compromised_at TIMESTAMPTZ NOT NULL,
+                has_time BOOLEAN NOT NULL DEFAULT TRUE,
+                marked_by VARCHAR(20) NOT NULL,
+                marked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        `);
     } catch (error) {
         console.error('[USER-SAFETY] Table init failed:', error.message);
     }
@@ -103,13 +113,30 @@ router.get('/user-safety/:id', async (req, res) => {
             WHERE target_user_id = $1 AND resolved_at IS NULL
             ORDER BY created_at DESC
         `, [targetUserId]);
+        let compromised = null;
+        try {
+            const compromisedResult = await db.query(`
+                SELECT compromised_at, has_time
+                FROM compromised_users
+                WHERE user_id = $1
+            `, [targetUserId]);
+            if (compromisedResult.rows.length > 0) {
+                compromised = {
+                    compromisedAt: compromisedResult.rows[0].compromised_at,
+                    hasTime: compromisedResult.rows[0].has_time !== false
+                };
+            }
+        } catch (compromisedError) {
+            console.error('[USER-SAFETY] Compromised lookup failed:', compromisedError.message);
+        }
         res.json({
             marked: result.rows.length > 0,
             flags: result.rows.map(row => ({
                 category: row.category,
                 label: CATEGORIES[row.category] || CATEGORIES.other,
                 createdAt: row.created_at
-            }))
+            })),
+            compromised
         });
     } catch (error) {
         console.error('[USER-SAFETY] Lookup failed:', error.message);

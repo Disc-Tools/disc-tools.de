@@ -235,6 +235,30 @@
         '</div>';
     }
 
+
+    /* ---------- Compromised status (set by the Disc-Tools team via /compromised) ---------- */
+    function formatCompromisedDate(compromised) {
+        if (!compromised || !compromised.compromisedAt) return '';
+        var date = new Date(compromised.compromisedAt);
+        if (isNaN(date.getTime())) return '';
+        var options = { timeZone: 'Europe/Berlin', day: 'numeric', month: 'short', year: 'numeric' };
+        if (compromised.hasTime !== false) {
+            options.hour = '2-digit';
+            options.minute = '2-digit';
+            options.hour12 = false;
+        }
+        return new Intl.DateTimeFormat('en-GB', options).format(date);
+    }
+
+    function compromisedHTML(safety) {
+        var when = safety ? formatCompromisedDate(safety.compromised) : '';
+        if (!when) return '';
+        return '<div class="result-safety result-compromised" role="note">' +
+            '<h3><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Last compromised: ' + esc(when) + '</h3>' +
+            '<p>Reported by the Disc-Tools team. Be careful with links, files and DMs from this account around that time.</p>' +
+        '</div>';
+    }
+
     /* ---------- Render result ---------- */
     function renderResult(u) {
         var avatar = avatarURL(u.id, u.avatar, 256);
@@ -438,6 +462,7 @@
                     '<h2 id="lookup-details-title">Discord account</h2>' +
                     '<div class="result-info-grid">' + infoItems + '</div>' +
                     safetyHTML +
+                    compromisedHTML(u._safety) +
 
                     '<div class="result-links">' +
                         '<h3 class="result-links-title">Quick links &amp; copy</h3>' +
@@ -497,7 +522,19 @@
                     else if (!msg || /500|failed/i.test(msg)) msg = 'Failed to fetch user.';
                     throw msg;
                 }
-                renderResult(res.body);
+                var account = res.body;
+                return fetch('/api/user-safety/' + encodeURIComponent(id), { cache: 'no-store' })
+                    .then(function (safetyResponse) {
+                        if (!safetyResponse.ok) return account;
+                        return safetyResponse.json().then(function (safety) {
+                            account._safety = safety;
+                            return account;
+                        });
+                    })
+                    .catch(function () { return account; });
+            })
+            .then(function (account) {
+                if (account) renderResult(account);
             })
             .catch(function (err) {
                 resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
