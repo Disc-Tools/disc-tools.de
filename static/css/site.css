@@ -551,3 +551,25 @@ h1, h2, h3 { margin: 0; font-family: var(--display); line-height: 1.15; }
 }
 .ad-consent-switch:checked::before { margin-inline: auto 3px; }
 .ad-consent-policy { display: inline-block; margin-top: 12px; color: var(--accent); font-size: 13px; text-decoration: underline; }
+
+/* Disc-Tools design-system pass 2026-12-12 — append to each site's main CSS.
+   Tokens aligned across sites; surgical, no layout redesign. */
+:root{
+  --dt-brand:#5865f2; --dt-brand-strong:#4752c4; --dt-accent:#9da5ff;
+  --dt-bg:#0a0d13; --dt-surface:#12161f; --dt-border:#232c40;
+  --dt-text:#edf1fa; --dt-muted:#a6b0c5;
+  --dt-radius:12px; --dt-focus:0 0 0 3px rgba(88,101,242,.55);
+  --dt-shadow:0 12px 32px rgba(16,20,48,.45);
+}
+html,body{overflow-x:clip}
+img,video,svg{max-width:100%}
+pre{max-width:100%;overflow-x:auto}
+:focus-visible{outline:2px solid var(--dt-brand);outline-offset:2px;box-shadow:var(--dt-focus)}
+::selection{background:var(--dt-brand);color:#fff}
+code,kbd,samp,pre,.mono{font-feature-settings:"zero" 1}
+button,.btn,[class*="button"]{white-space:nowrap}
+body{font-weight:400}
+small,.small{font-size:max(12px,.75rem)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
