@@ -3,29 +3,30 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="NightCord - A Vencord fork that promises features while stealing your Discord account.">
-    <meta property="og:type" content="website">
+    <meta name="description" content="How fake QR "verification" codes hand attackers a logged-in Discord session — and how to spot and undo it.">
+    <meta property="og:type" content="article">
     <meta property="og:site_name" content="Disc-Tools">
-    <meta property="og:url" content="https://disc-tools.de/security-articles/nightcord/">
-    <meta property="og:title" content="NightCord — Fake Discord Client | Disc-Tools">
-    <meta property="og:description" content="NightCord - A Vencord fork that promises features while stealing your Discord account.">
+    <meta property="og:url" content="https://disc-tools.de/security-articles/qr-code-scams/">
+    <meta property="og:title" content="Discord QR Code Login Scams | Disc-Tools">
+    <meta property="og:description" content="How fake QR "verification" codes hand attackers a logged-in Discord session — and how to spot and undo it.">
     <meta property="og:image" content="https://disc-tools.de/static/assets/img/og.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="NightCord — Fake Discord Client | Disc-Tools">
-    <meta name="twitter:description" content="NightCord - A Vencord fork that promises features while stealing your Discord account.">
+    <meta name="twitter:title" content="Discord QR Code Login Scams | Disc-Tools">
+    <meta name="twitter:description" content="How fake QR "verification" codes hand attackers a logged-in Discord session — and how to spot and undo it.">
     <meta name="twitter:image" content="https://disc-tools.de/static/assets/img/og.png">
-    <title>NightCord — Fake Discord Client | Disc-Tools</title>
+    <title>Discord QR Code Login Scams | Disc-Tools</title>
     <link rel="icon" type="image/svg+xml" href="/static/assets/img/logo.svg?v=20261116-live1">
     <link rel="stylesheet" href="/static/fa-icons/fa.min.css?v=20261116-live1">
-    <link rel="stylesheet" href="/static/css/site.css?v=20261212-wordmark3">
+    <link rel="stylesheet" href="/static/css/site.css?v=20261213-cookie2">
     <script src="/static/js/auth-status.js?v=20261116-live1" defer></script>
     <script src="/static/js/header.js?v=20261116-live1" defer></script>
-    <script src="/static/js/consent-ui.js?v=20261212-consent-fill2" defer></script>
+    <script src="/static/js/consent-ui.js?v=20261213-toggle1" defer></script>
     <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
-    <link rel="stylesheet" href="/static/css/learn-security-nightcord.css?v=20261116-live1">
-    <link rel="canonical" href="https://disc-tools.de/security-articles/nightcord/">
+    <link rel="stylesheet" href="/static/css/learn-security-article.css?v=20261213-polish1">
+    <link rel="canonical" href="https://disc-tools.de/security-articles/qr-code-scams/">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Discord QR Code Login Scams", "description": "How fake QR \"verification\" codes hand attackers a logged-in Discord session \u2014 and how to spot and undo it.", "url": "https://disc-tools.de/security-articles/qr-code-scams/", "publisher": {"@type": "Organization", "name": "Disc-Tools", "url": "https://disc-tools.de/"}}</script>
 </head>
 <body class="learn-layout">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -67,77 +68,84 @@
         </nav>
     </header>
 
-    <main id="main" class="page learn-guide learn-guide-security">
+        <main id="main" class="page learn-guide learn-guide-security">
     <div class="container">
         <nav class="crumbs" aria-label="Breadcrumb">
             <a href="/learn/">Learn</a><span class="sep" aria-hidden="true">/</span>
             <a href="/security-articles/">Security</a><span class="sep" aria-hidden="true">/</span>
-            <span aria-current="page">NightCord — Fake Discord Client</span>
+            <span aria-current="page">QR Code Login Scams</span>
         </nav>
         <div class="hero">
-            <h1><em>NightCord</em> &mdash; Fake Discord Client</h1>
-            <p class="lede">A Vencord fork that promises features &mdash; while stealing your account.</p>
+            <h1>Discord <em>QR Code</em> Login Scams</h1>
+            <p class="lede">A QR code can log someone into your Discord account in seconds — no password, no 2FA prompt. Here is how the trick works and how to never fall for it.</p>
             <div class="meta-row">
-                <span class="meta-pill danger"><i class="fa-solid fa-triangle-exclamation"></i>Critical</span>
+                <span class="meta-pill warn"><i class="fa-solid fa-triangle-exclamation"></i>High risk</span>
                 <span class="meta-pill"><i class="fa-solid fa-clock"></i>5 min read</span>
-                <span class="meta-pill"><i class="fa-solid fa-gauge"></i>Intermediate</span>
+                <span class="meta-pill"><i class="fa-solid fa-gauge"></i>Beginner</span>
             </div>
         </div>
         <div class="layout">
             <aside class="toc" aria-label="Table of contents">
                 <h2>On this page</h2>
-                <a href="#what-is-nightcord">What Is NightCord?</a>
-                <a href="#how-the-token-theft-works">How the Token Theft Works</a>
-                <a href="#what-can-attackers-do-with-your-token">What Can Attackers Do With Your Token?</a>
-                <a href="#how-to-protect-yourself">How to Protect Yourself</a>
+                <a href="#how-qr-login-works">How QR Login Actually Works</a>
+                <a href="#common-qr-scam-setups">Common QR Scam Setups</a>
+                <a href="#red-flags">Red Flags</a>
+                <a href="#if-you-scanned-one">If You Already Scanned One</a>
+                <a href="#checklist">The One Rule to Remember</a>
             </aside>
             <div style="min-width:0">
-                <div class="tldr"><strong><i class="fa-solid fa-bolt"></i> TL;DR</strong><p>NightCord posed as a Vencord-style enhanced client but contained hidden token-stealing code that phones your session key home on launch. The repo is down, but copies still circulate. Never install it — use only the official app or audited open-source clients.</p></div>
+                <div class="tldr"><strong><i class="fa-solid fa-bolt"></i> TL;DR</strong><p>Discord QR codes are <strong>login keys</strong>, not verification. Scanning one with the Discord app approves a login on whoever generated it. Only ever scan the QR code on a Discord login screen <strong>you opened yourself</strong> at discord.com — never one sent in a DM, posted in a server, or shown on a "verification" page.</p></div>
                 <div class="article" id="article">
-
-
-            <div class="warning">
-                <p><strong>NightCord is NOT a safe Discord client.</strong> Installing it puts your Discord account at risk of being stolen. The original GitHub repository was taken down after substantial evidence of token theft was uncovered. Old versions of the code prove the malicious intent beyond doubt.</p>
+            <h2 id="how-qr-login-works">How QR Login Actually Works</h2>
+            <p>When you open Discord in a browser and choose to log in with a QR code, Discord shows a code that your phone app can scan to approve that login. It is a convenience feature for logging <em>yourself</em> in — the code is tied to that specific browser session, and whoever scans it hands that session a fully logged-in account.</p>
+            <p>That is exactly what attackers abuse. They open a Discord login page on their own machine, screenshot the QR code, and send it to you with a story: "scan to verify you're human", "scan to claim your reward", "scan to join the server". The moment you scan it and tap confirm, <strong>their</strong> browser is logged in as you. Your password and 2FA never come into it, because QR login is designed to skip typing them.</p>
+            <div class="tip red">
+                <h3>&#x26A0; The confirmation screen is your last warning</h3>
+                <p>After scanning, Discord shows where the login is coming from and asks you to confirm. If you did not just open a Discord login page yourself, <strong>cancel</strong>. A login location you don't recognize means someone else generated that code.</p>
             </div>
-
-            <h2 id="what-is-nightcord">What Is NightCord?</h2>
-            <p><strong>NightCord</strong> posed as an enhanced Discord client &mdash; similar to Vencord or BetterDiscord. It was advertised as a visually upgraded alternative with extra features. In reality, it was disguised malware designed to steal Discord tokens.</p>
-            <p>The GitHub repository and associated website have been taken down. However, old versions still circulate through Discord servers, forums, and direct messages.</p>
-
-            <h2 id="how-the-token-theft-works">How the Token Theft Works</h2>
-            <p>NightCord contained hidden code that executed automatically when the client started. It reads the Discord token from local storage and sends it to a remote server controlled by the attackers. In older versions still being spread, this code is clearly identifiable as a token logger — embedded in what appeared to be normal client functionality.</p>
-
-            <h2 id="what-can-attackers-do-with-your-token">What Can Attackers Do With Your Token?</h2>
-            <p>A Discord token is the <strong>complete key to your account</strong>. With a token, attackers can:</p>
+            <h2 id="common-qr-scam-setups">Common QR Scam Setups</h2>
+            <div class="tip red">
+                <h3>&#x26A0; Fake server verification</h3>
+                <p>You join a server and a bot or "verification" channel tells you to scan a QR code to get access. Real verification bots use buttons, reactions, or captcha pages — they never need you to log in again. Any QR in a server is a login trap.</p>
+            </div>
+            <div class="tip red">
+                <h3>&#x26A0; "Scan to claim" giveaways</h3>
+                <p>Free Nitro, Robux, skins or crypto "drops" that ask you to scan a code to claim. Discord gifts are redeemed inside the app with a gift link or code — scanning a QR is never part of claiming anything.</p>
+            </div>
+            <div class="tip red">
+                <h3>&#x26A0; Compromised friend DMs</h3>
+                <p>The message often comes from a friend whose account was already taken over: "can you scan this real quick, my phone broke?" A hacked account is the attacker's best disguise. Verify through a different channel before trusting any unusual request — see <a href="/security-articles/phishing/">Phishing Detection</a>.</p>
+            </div>
+            <h2 id="red-flags">Red Flags</h2>
             <ul>
-                <li><strong>Gain full account access</strong> &mdash; Impersonate you without needing your password or 2FA.</li>
-                <li><strong>Read private messages</strong> &mdash; All DMs, group chats, and server messages are visible.</li>
-                <li><strong>Send messages as you</strong> &mdash; Spread spam, scams, or malicious links to your contacts.</li>
-                <li><strong>Join or leave servers</strong> &mdash; Your account can be invited to servers or leave existing ones.</li>
-                <li><strong>Perform admin actions</strong> &mdash; Ban members, delete messages, rename channels, sabotage servers.</li>
-                <li><strong>View payment methods</strong> &mdash; Stored PayPal, credit card info, and billing data.</li>
-                <li><strong>Maintain persistent access</strong> &mdash; The stolen token remains valid even after a password change. You must use "Log Out All Known Devices" in Discord settings.</li>
+                <li><strong>The code was sent to you.</strong> Legit QR login only appears on a login screen you opened. A QR in a DM, embed, or screenshot is always someone else's session.</li>
+                <li><strong>It's framed as verification.</strong> Discord does not verify humans or ages by QR scan.</li>
+                <li><strong>Urgency or a reward.</strong> "Expires in 2 minutes", "first 10 people" — pressure so you scan before thinking.</li>
+                <li><strong>The confirm screen shows a strange location.</strong> That is the attacker's machine. Cancel immediately.</li>
             </ul>
-
-            <h2 id="how-to-protect-yourself">How to Protect Yourself</h2>
-            <ul>
-                <li><strong>Never install modified Discord clients</strong> from untrustworthy sources. Only use the official Discord app or well-known open-source clients that are community-audited.</li>
-                <li><strong>Check the source code</strong> before installing anything. A client claiming to be "closed source" is a massive red flag.</li>
-                <li><strong>Use Discord in your browser</strong> for unknown or risky clients &mdash; browser sessions are better isolated than the desktop app.</li>
-                <li><strong>Log out all sessions</strong> in Discord Settings &rarr; Devices &rarr; "Log Out All Known Devices" if you suspect compromise.</li>
-                <li><strong>Enable 2FA</strong> &mdash; while tokens bypass 2FA for session access, it prevents password and email changes.</li>
-            </ul>
-
-        
+            <h2 id="if-you-scanned-one">If You Already Scanned One</h2>
+            <p>Act fast — the attacker has a live session, but you can kill it:</p>
+            <ol>
+                <li><strong>Log out all sessions</strong> — Settings &rarr; Devices &rarr; "Log Out All Known Devices". This invalidates the session the QR code created.</li>
+                <li><strong>Change your password</strong> — Settings &rarr; My Account &rarr; Change Password, from a device you trust.</li>
+                <li><strong>Check Authorized Apps</strong> — Settings &rarr; Authorized Apps. Remove anything you don't recognize; attackers often add one for persistence.</li>
+                <li><strong>Check your email and 2FA</strong> — make sure the email on the account is still yours and 2FA is still enabled. Full walkthrough: <a href="/security-articles/account-security/">Account Security Basics</a>.</li>
+                <li><strong>Warn your friends</strong> — if the attacker sent messages as you, tell people not to click or scan anything from your account.</li>
+            </ol>
+            <h2 id="checklist">The One Rule to Remember</h2>
+            <div class="tip">
+                <h3>Only scan what you opened</h3>
+                <p>QR login is safe in exactly one situation: you opened discord.com (or the desktop app) yourself, you are looking at its login screen, and you scan that code with your phone. Every other QR code on Discord is someone trying to borrow your account. When in doubt, type your password and 2FA code manually instead.</p>
+            </div>
                 </div>
                 <nav class="pager" aria-label="Previous and next guides">
                     <a href="/security-articles/token-grabber/"><small>← Previous</small><strong>Token Grabber Scam</strong></a>
-                    <a class="next" href="/security-articles/account-security/"><small>Next →</small><strong>Account Security Basics</strong></a>
+                    <a class="next" href="/security-articles/fake-nitro/"><small>Next →</small><strong>Fake Nitro &amp; Free Gift Scams</strong></a>
                 </nav>
                 <section class="related">
                     <h2>Keep reading</h2>
                     <p>More Discord security research.</p>
-                    <div class="related-grid"><a class="rel-card" href="/security-articles/account-security/"><i class="fa-solid fa-lock"></i><span><strong>Account Security Basics</strong><small>7 min read · Beginner</small></span></a><a class="rel-card" href="/security-articles/phishing/"><i class="fa-solid fa-user-secret"></i><span><strong>Phishing Detection</strong><small>6 min read · Beginner</small></span></a><a class="rel-card" href="/security-articles/token-grabber/"><i class="fa-solid fa-shield-halved"></i><span><strong>Token Grabber Scam</strong><small>8 min read · Advanced</small></span></a></div>
+                    <div class="related-grid"><a class="rel-card" href="/security-articles/phishing/"><i class="fa-solid fa-user-secret"></i><span><strong>Phishing Detection</strong><small>6 min read · Beginner</small></span></a><a class="rel-card" href="/security-articles/account-security/"><i class="fa-solid fa-lock"></i><span><strong>Account Security Basics</strong><small>7 min read · Beginner</small></span></a></div>
                 </section>
             </div>
         </div>
@@ -173,7 +181,7 @@
                 <a href="/legal/privacy-policy/">Privacy Policy</a>
                 <a href="/legal/terms-of-service/">Terms of Service</a>
                 <a href="/legal/imprint/">Imprint</a>
-                <button class="footer-button" id="show-cookie-notice" type="button">Cookie settings</button>
+                <button class="footer-button" id="show-cookie-notice" type="button" aria-label="Cookie settings" title="Cookie settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM19.6 2.2a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8ZM8.6 8.2a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM14.8 12.4a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM9.4 14.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM15.6 17.2a1.05 1.05 0 1 0 0 2.1 1.05 1.05 0 0 0 0-2.1Z"/></svg></button>
             </nav>
         </div>
         <div class="footer-wordmark" aria-hidden="true"><span>Disc-Tools</span></div>

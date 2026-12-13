@@ -72,16 +72,11 @@
   </url>
   <url>
     <loc>https://disc-tools.de/security-articles/</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://disc-tools.de/security-articles/account-security/</loc>
-    <lastmod>2026-11-14</lastmod>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://disc-tools.de/security-articles/nightcord/</loc>
     <lastmod>2026-11-14</lastmod>
     <priority>0.7</priority>
   </url>
@@ -93,6 +88,31 @@
   <url>
     <loc>https://disc-tools.de/security-articles/token-grabber/</loc>
     <lastmod>2026-11-14</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://disc-tools.de/security-articles/qr-code-scams/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://disc-tools.de/security-articles/fake-nitro/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://disc-tools.de/security-articles/malicious-bots/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://disc-tools.de/security-articles/fake-game-downloads/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://disc-tools.de/security-articles/server-raid-protection/</loc>
+    <lastmod>2026-12-13</lastmod>
     <priority>0.7</priority>
   </url>
   <url>

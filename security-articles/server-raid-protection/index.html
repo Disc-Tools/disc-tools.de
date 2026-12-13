@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Least-privilege roles, bot permissions, AutoMod and backups: how to make your Discord server hard to raid and easy to recover.">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Disc-Tools">
+    <meta property="og:url" content="https://disc-tools.de/security-articles/server-raid-protection/">
+    <meta property="og:title" content="Discord Server Raid &amp; Nuke Protection | Disc-Tools">
+    <meta property="og:description" content="Least-privilege roles, bot permissions, AutoMod and backups: how to make your Discord server hard to raid and easy to recover.">
+    <meta property="og:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Discord Server Raid &amp; Nuke Protection | Disc-Tools">
+    <meta name="twitter:description" content="Least-privilege roles, bot permissions, AutoMod and backups: how to make your Discord server hard to raid and easy to recover.">
+    <meta name="twitter:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <title>Discord Server Raid &amp; Nuke Protection | Disc-Tools</title>
+    <link rel="icon" type="image/svg+xml" href="/static/assets/img/logo.svg?v=20261116-live1">
+    <link rel="stylesheet" href="/static/fa-icons/fa.min.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/site.css?v=20261213-cookie2">
+    <script src="/static/js/auth-status.js?v=20261116-live1" defer></script>
+    <script src="/static/js/header.js?v=20261116-live1" defer></script>
+    <script src="/static/js/consent-ui.js?v=20261213-toggle1" defer></script>
+    <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/learn-security-article.css?v=20261213-polish1">
+    <link rel="canonical" href="https://disc-tools.de/security-articles/server-raid-protection/">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Discord Server Raid & Nuke Protection", "description": "Least-privilege roles, bot permissions, AutoMod and backups: how to make your Discord server hard to raid and easy to recover.", "url": "https://disc-tools.de/security-articles/server-raid-protection/", "publisher": {"@type": "Organization", "name": "Disc-Tools", "url": "https://disc-tools.de/"}}</script>
+</head>
+<body class="learn-layout">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="header-background" aria-hidden="true"></div>
+        <nav class="nav" aria-label="Main navigation">
+            <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="32" height="32" alt="">Disc-Tools</a>
+            <div class="nav-links">
+                <a href="/tools/">Tools</a>
+                <a href="/learn/" aria-current="true">Learn</a>
+                <a href="/team/">Team</a>
+                <a href="/partners/">Partners</a>
+                <a href="https://dash.disc-tools.de/premium">Premium</a>
+            </div>
+            <div class="account-control">
+                <details class="announcement-notifications" id="announcement-notifications">
+                    <summary aria-label="Announcement notifications">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                        </svg>
+                    </summary>
+                    <div class="announcement-notification-panel">
+                        <ul id="announcement-notification-list" aria-live="polite"><li>Loading announcements…</li></ul>
+                        <button type="button" id="announcement-mark-all" aria-disabled="true">Mark all as read</button>
+                    </div>
+                </details>
+                <a id="account-link" class="button button-outline login" href="https://disc-tools.de/api/auth/login?redirect=/success/login/">Log in</a>
+                <details id="account-menu" class="account-menu" hidden>
+                    <summary id="account-trigger" class="button account-profile"></summary>
+                    <div class="account-dropdown">
+                        <a href="/profile/">Profile</a>
+                        <a href="https://developers.disc-tools.de/">Developers</a>
+                        <a href="https://dash.disc-tools.de/">Dashboard</a>
+                        <a href="https://hosting.disc-tools.de/">Hosting</a>
+                        <a href="https://disc-tools.de/api/auth/logout">Logout</a>
+                    </div>
+                </details>
+            </div>
+        </nav>
+    </header>
+
+        <main id="main" class="page learn-guide learn-guide-security">
+    <div class="container">
+        <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="/learn/">Learn</a><span class="sep" aria-hidden="true">/</span>
+            <a href="/security-articles/">Security</a><span class="sep" aria-hidden="true">/</span>
+            <span aria-current="page">Server Raid &amp; Nuke Protection</span>
+        </nav>
+        <div class="hero">
+            <h1>Server Raid &amp; <em>Nuke Protection</em></h1>
+            <p class="lede">Most server nukes aren't hacks — they're one over-permissioned account or bot doing exactly what its permissions allow. Here is how to make that impossible.</p>
+            <div class="meta-row">
+                <span class="meta-pill"><i class="fa-solid fa-shield-halved"></i>Intermediate</span>
+                <span class="meta-pill"><i class="fa-solid fa-clock"></i>7 min read</span>
+                <span class="meta-pill"><i class="fa-solid fa-gauge"></i>Intermediate</span>
+            </div>
+        </div>
+        <div class="layout">
+            <aside class="toc" aria-label="Table of contents">
+                <h2>On this page</h2>
+                <a href="#how-nukes-happen">How Nukes Actually Happen</a>
+                <a href="#least-privilege-roles">Least-Privilege Roles</a>
+                <a href="#raid-friction">Friction Against Raids</a>
+                <a href="#backups-and-recovery">Backups and Recovery</a>
+                <a href="#checklist">The Short Version</a>
+            </aside>
+            <div style="min-width:0">
+                <div class="tldr"><strong><i class="fa-solid fa-bolt"></i> TL;DR</strong><p>Raids succeed through <strong>too much permission</strong>, not clever exploits. Give every role and bot only what it needs, keep Administrator rare, require 2FA for moderators, turn on AutoMod and verification, and know how you would rebuild before you need to.</p></div>
+                <div class="article" id="article">
+            <h2 id="how-nukes-happen">How Nukes Actually Happen</h2>
+            <p>A typical nuke takes under a minute: a compromised moderator account, a malicious bot someone added with Administrator, or a trusted member gone rogue deletes channels and roles, bans members, and spams invites to another server. Discord has no undo button for deleted channels — messages in them are gone.</p>
+            <p>Notice what all three paths have in common: the account already had the permissions. Your defense is therefore boring and effective: fewer permissions, in fewer hands, with friction in front of destructive actions.</p>
+            <h2 id="least-privilege-roles">Least-Privilege Roles</h2>
+            <div class="step">
+                <h3><span class="num">1</span> Administrator is for owners, not helpers</h3>
+                <p>Administrator bypasses channel permission overwrites too — an admin can read your private staff channels. Moderators need Kick, Ban, Timeout, and Manage Messages; they do not need Administrator. Keep it to the owner and maybe one co-owner you trust with the server itself.</p>
+            </div>
+            <div class="step">
+                <h3><span class="num">2</span> Mind Manage Roles and role position</h3>
+                <p>Anyone with Manage Roles can edit roles below their own highest role — including granting themselves permissions those roles have. Keep staff roles as low in the hierarchy as their job allows, and never put a bot role above roles it shouldn't touch. Bot permission details: <a href="/security-articles/malicious-bots/">Malicious Bots &amp; OAuth Permissions</a>.</p>
+            </div>
+            <div class="step">
+                <h3><span class="num">3</span> Require 2FA for moderation</h3>
+                <p>Server Settings &rarr; Safety Setup lets you require two-factor authentication for members with moderation permissions. A stolen moderator password then isn't enough to nuke you. Pair it with the account habits in <a href="/security-articles/account-security/">Account Security Basics</a>.</p>
+            </div>
+            <div class="step">
+                <h3><span class="num">4</span> Bots get the minimum</h3>
+                <p>When adding a bot, untick permissions it doesn't need instead of accepting the default invite. A music bot doesn't need Ban; a welcome bot doesn't need Manage Channels. Review existing bots the same way — permissions creep over time.</p>
+            </div>
+            <h2 id="raid-friction">Friction Against Raids</h2>
+            <ul>
+                <li><strong>Verification level:</strong> Server Settings &rarr; Safety Setup. Requiring a verified email (or a few minutes of account age / server membership) stops throwaway raid accounts from posting instantly.</li>
+                <li><strong>AutoMod:</strong> Server Settings &rarr; AutoMod. Block invite links and mass mentions from new members, flag spam patterns, and alert a mod channel. AutoMod acts in seconds, faster than any human.</li>
+                <li><strong>Slowmode and channel permissions:</strong> new-member channels with slowmode, and no @everyone mention or external-emoji spam in announcement channels, shrink the blast radius.</li>
+                <li><strong>DM safety:</strong> members get raided too — scam DMs from raid accounts are common. A pinned "staff will never DM you a link" note genuinely helps; see <a href="/security-articles/fake-nitro/">Fake Nitro &amp; Free Gift Scams</a>.</li>
+            </ul>
+            <h2 id="backups-and-recovery">Backups and Recovery</h2>
+            <ol>
+                <li><strong>Know your structure:</strong> keep a simple document (or screenshots) of your channels, categories, roles, and permission overwrites. Rebuilding from memory mid-crisis is miserable.</li>
+                <li><strong>Protect the owner account:</strong> the server owner can't be demoted by anyone — which makes the owner's account the single most valuable target. Strong password, authenticator 2FA, backup codes stored offline.</li>
+                <li><strong>Use the audit log:</strong> Server Settings &rarr; Audit Log records deletions, bans, and permission changes with who did them. Check it first during an incident to find the compromised account or bot, then remove its roles before cleaning up.</li>
+                <li><strong>Have a lockdown plan:</strong> decide in advance who can pause invites (Server Settings &rarr; Safety Setup / invite pause) and set channels read-only. Agreeing on this during a raid wastes the minutes that matter.</li>
+            </ol>
+            <h2 id="checklist">The Short Version</h2>
+            <div class="tip">
+                <h3>If you do five things</h3>
+                <p>Remove Administrator from everyone who doesn't own the server. Require 2FA for moderators. Trim every bot to minimum permissions. Turn on verification + AutoMod. Write down your channel/role structure somewhere safe. That combination stops the overwhelming majority of raids and nukes before they start.</p>
+            </div>
+                </div>
+                <nav class="pager" aria-label="Previous and next guides">
+                    <a href="/security-articles/fake-game-downloads/"><small>← Previous</small><strong>Fake Game Downloads &amp; Malware</strong></a>
+                    <a class="next" href="/security-articles/account-security/"><small>Next →</small><strong>Account Security Basics</strong></a>
+                </nav>
+                <section class="related">
+                    <h2>Keep reading</h2>
+                    <p>More Discord security research.</p>
+                    <div class="related-grid"><a class="rel-card" href="/security-articles/malicious-bots/"><i class="fa-solid fa-robot"></i><span><strong>Malicious Bots &amp; OAuth Permissions</strong><small>6 min read · Intermediate</small></span></a><a class="rel-card" href="/security-articles/account-security/"><i class="fa-solid fa-lock"></i><span><strong>Account Security Basics</strong><small>7 min read · Beginner</small></span></a></div>
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="28" height="28" alt="">Disc-Tools</a>
+                <nav class="footer-social-nav" aria-label="Social media">
+                    <ul class="footer-socials">
+                        <li><a href="https://discord.gg/rtRs8rhj5u" aria-label="Discord" title="Discord"><i class="fa-brands fa-discord" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.twitch.tv/disc_tools" aria-label="Twitch" title="Twitch"><i class="fa-brands fa-twitch" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.youtube.com/@disc-tools" aria-label="YouTube" title="YouTube"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a></li>
+                        <li><a href="https://github.com/Disc-Tools/disc-tools.de" aria-label="GitHub" title="GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.instagram.com/disc.tools" aria-label="Instagram" title="Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.tiktok.com/@disc.tools" aria-label="TikTok" title="TikTok"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a></li>
+                        <li><a href="https://x.com/disc_tools" aria-label="X" title="X"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></a></li>
+                    </ul>
+                </nav>
+                <p>Not affiliated with Discord Inc.</p><p><a href="https://www.trustpilot.com/review/disc-tools.de" target="_blank" rel="noopener">Enjoying Disc-Tools? Leave a quick Trustpilot review ⭐</a></p>
+            </div>
+            <nav class="footer-column" aria-labelledby="footer-explore">
+                <h2 id="footer-explore">Explore</h2>
+                <a href="/tools/">Tool directory</a>
+                <a href="/learn/">Discord guides</a>
+                <a href="https://dash.disc-tools.de/">Dashboard</a>
+                <a href="https://status.disc-tools.de/#cat-main-site">Service status</a>
+            </nav>
+            <nav class="footer-column" aria-labelledby="footer-legal">
+                <h2 id="footer-legal"><a href="/legal/">Legal</a></h2>
+                <a href="/legal/privacy-policy/">Privacy Policy</a>
+                <a href="/legal/terms-of-service/">Terms of Service</a>
+                <a href="/legal/imprint/">Imprint</a>
+                <button class="footer-button" id="show-cookie-notice" type="button" aria-label="Cookie settings" title="Cookie settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM19.6 2.2a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8ZM8.6 8.2a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM14.8 12.4a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM9.4 14.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM15.6 17.2a1.05 1.05 0 1 0 0 2.1 1.05 1.05 0 0 0 0-2.1Z"/></svg></button>
+            </nav>
+        </div>
+        <div class="footer-wordmark" aria-hidden="true"><span>Disc-Tools</span></div>
+    </footer>
+    <aside class="cookie-notice ad-consent-notice" id="cookie-notice" aria-labelledby="cookie-title" hidden>
+        <h2 id="cookie-title"><i class="fa-solid fa-cookie-bite" aria-hidden="true"></i> Cookies &amp; storage</h2>
+        <p>Disc-Tools uses essential storage for site features. You can also allow analytics with Umami and advertising with Google AdSense.</p>
+        <div class="cookie-actions ad-consent-actions">
+            <button class="button button-primary" type="button" data-ad-consent="allow">Accept all</button>
+            <button class="button button-outline" type="button" data-ad-consent="deny">Only essentials</button>
+            <button class="button button-outline" id="select-ad-consent" type="button" aria-expanded="false" aria-controls="ad-consent-options">Select <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+        </div>
+        <div class="ad-consent-options" id="ad-consent-options" hidden>
+            <div class="ad-consent-option">
+                <div>
+                    <label for="essential-storage">Essential</label>
+                    <p id="essential-storage-description">Required for login and core features.</p>
+                </div>
+                <input class="ad-consent-switch" id="essential-storage" type="checkbox" role="switch" aria-describedby="essential-storage-description" checked disabled>
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-advertising">Google AdSense advertising</label>
+                <input class="ad-consent-switch" id="allow-advertising" type="checkbox" role="switch">
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-analytics">Umami analytics</label>
+                <input class="ad-consent-switch" id="allow-analytics" type="checkbox" role="switch">
+            </div>
+            <button class="button button-primary" id="save-ad-consent" type="button">Save selection</button>
+        </div>
+        <a class="ad-consent-policy" href="/legal/privacy-policy/">Privacy Policy</a>
+    </aside>
+</body>
+</html>

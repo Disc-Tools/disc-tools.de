@@ -3,29 +3,29 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Research-backed Discord security guides: token grabbers, fake clients like NightCord, phishing detection and account security basics — with clear steps to protect yourself.">
+    <meta name="description" content="Research-backed Discord security guides: token grabbers, phishing detection and account security basics — with clear steps to protect yourself.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Disc-Tools">
     <meta property="og:url" content="https://disc-tools.de/security-articles/">
     <meta property="og:title" content="Discord Security Guides – Spot Scams &amp; Secure Your Account | Disc-Tools">
-    <meta property="og:description" content="Research-backed Discord security guides: token grabbers, fake clients like NightCord, phishing detection and account security basics — with clear steps to protect yourself.">
+    <meta property="og:description" content="Research-backed Discord security guides: token grabbers, phishing detection and account security basics — with clear steps to protect yourself.">
     <meta property="og:image" content="https://disc-tools.de/static/assets/img/og.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Discord Security Guides – Spot Scams &amp; Secure Your Account | Disc-Tools">
-    <meta name="twitter:description" content="Research-backed Discord security guides: token grabbers, fake clients like NightCord, phishing detection and account security basics — with clear steps to protect yourself.">
+    <meta name="twitter:description" content="Research-backed Discord security guides: token grabbers, phishing detection and account security basics — with clear steps to protect yourself.">
     <meta name="twitter:image" content="https://disc-tools.de/static/assets/img/og.png">
     <title>Discord Security Guides – Spot Scams & Secure Your Account | Disc-Tools</title>
     <link rel="icon" type="image/svg+xml" href="/static/assets/img/logo.svg?v=20261116-live1">
     <link rel="stylesheet" href="/static/fa-icons/fa.min.css?v=20261116-live1">
-    <link rel="stylesheet" href="/static/css/site.css?v=20261212-wordmark3">
+    <link rel="stylesheet" href="/static/css/site.css?v=20261213-cookie2">
     <script src="/static/js/auth-status.js?v=20261116-live1" defer></script>
     <script src="/static/js/header.js?v=20261116-live1" defer></script>
-    <script src="/static/js/consent-ui.js?v=20261212-consent-fill2" defer></script>
+    <script src="/static/js/consent-ui.js?v=20261213-toggle1" defer></script>
     <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
-    <link rel="stylesheet" href="/static/css/learn-security-articles.css?v=20261116-live1">
-    <script src="/static/js/learn.js?v=20261116-live1" defer></script>
+    <link rel="stylesheet" href="/static/css/learn-security-articles.css?v=20261213-polish1">
+    <script src="/static/js/learn.js?v=20261213-count1" defer></script>
     <link rel="canonical" href="https://disc-tools.de/security-articles/">
 </head>
 <body class="learn-layout">
@@ -83,7 +83,7 @@
                     <label for="filterInput" style="position:absolute;left:-9999px">Filter security guides</label>
                     <input type="search" id="filterInput" placeholder="Filter: try “token”, “phishing”, “2FA”…" autocomplete="off">
                 </div>
-                <p class="learn-result-count" aria-live="polite"><span id="cardCount">4</span> of 4 guides</p>
+                <p class="learn-result-count" aria-live="polite"><span id="cardCount">8</span> of <span id="cardTotal">8</span> guides</p>
             </div>
         </div>
         <div class="grid" id="cardGrid">
@@ -108,18 +108,47 @@
                 <div class="meta"><span><i class="fa-solid fa-clock"></i>8 min</span><span><i class="fa-solid fa-microscope"></i>Deep dive</span></div>
                 <span class="more">Read guide <i class="fa-solid fa-arrow-right"></i></span>
             </a>
-            <a href="/security-articles/nightcord/" class="card" data-search="nightcord fake client vencord token stealing malware install">
-                <div class="card-top"><span class="icon"><i class="fa-solid fa-triangle-exclamation"></i></span><h3>NightCord — Fake Client</h3></div>
-                <div class="badges"><span class="badge crit">Critical</span><span class="badge">Intermediate</span></div>
-                <p>How the fake Vencord fork “NightCord” steals tokens — and why you must never install it.</p>
-                <div class="meta"><span><i class="fa-solid fa-clock"></i>5 min</span><span><i class="fa-solid fa-ban"></i>Do not install</span></div>
+
+            <a href="/security-articles/qr-code-scams/" class="card" data-search="qr code login scam scan verify session hijack verification">
+                <div class="card-top"><span class="icon"><i class="fa-solid fa-qrcode"></i></span><h3>QR Code Login Scams</h3></div>
+                <div class="badges"><span class="badge high">High risk</span><span class="badge">Beginner</span></div>
+                <p>Fake "scan to verify" QR codes hand attackers a logged-in session. Spot them and undo the damage.</p>
+                <div class="meta"><span><i class="fa-solid fa-clock"></i>5 min</span><span><i class="fa-solid fa-mobile-screen"></i>Session theft</span></div>
+                <span class="more">Read guide <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+            <a href="/security-articles/fake-nitro/" class="card" data-search="fake nitro free gift steam scam dm claim giveaway">
+                <div class="card-top"><span class="icon"><i class="fa-solid fa-gift"></i></span><h3>Fake Nitro &amp; Free Gift Scams</h3></div>
+                <div class="badges"><span class="badge high">High risk</span><span class="badge">Beginner</span></div>
+                <p>Free Nitro and Steam gift DMs are phishing in a party hat. How real gifts work — and recovery if you clicked.</p>
+                <div class="meta"><span><i class="fa-solid fa-clock"></i>5 min</span><span><i class="fa-solid fa-eye"></i>Red flags</span></div>
+                <span class="more">Read guide <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+            <a href="/security-articles/malicious-bots/" class="card" data-search="malicious bot oauth authorize permissions administrator verify app webhook">
+                <div class="card-top"><span class="icon"><i class="fa-solid fa-robot"></i></span><h3>Malicious Bots &amp; OAuth Permissions</h3></div>
+                <div class="badges"><span class="badge high">High risk</span><span class="badge">Intermediate</span></div>
+                <p>Fake verify bots and over-permissioned apps, explained: what to check before you click Authorize.</p>
+                <div class="meta"><span><i class="fa-solid fa-clock"></i>6 min</span><span><i class="fa-solid fa-key"></i>Permissions</span></div>
+                <span class="more">Read guide <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+            <a href="/security-articles/fake-game-downloads/" class="card" data-search="fake game download malware exe test my game cheat beta virus token stealer">
+                <div class="card-top"><span class="icon"><i class="fa-solid fa-gamepad"></i></span><h3>Fake Game Downloads &amp; Malware</h3></div>
+                <div class="badges"><span class="badge crit">Critical</span><span class="badge">Beginner</span></div>
+                <p>"Try my game" DMs steal tokens and passwords. Spot the lure — and what to do if you ran the file.</p>
+                <div class="meta"><span><i class="fa-solid fa-clock"></i>6 min</span><span><i class="fa-solid fa-bug"></i>Malware</span></div>
+                <span class="more">Read guide <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+            <a href="/security-articles/server-raid-protection/" class="card" data-search="server raid nuke protection roles permissions automod verification backup moderation">
+                <div class="card-top"><span class="icon"><i class="fa-solid fa-server"></i></span><h3>Server Raid &amp; Nuke Protection</h3></div>
+                <div class="badges"><span class="badge">Server owners</span><span class="badge">Intermediate</span></div>
+                <p>Least-privilege roles, bot permissions, AutoMod and backups — make your server hard to raid, easy to recover.</p>
+                <div class="meta"><span><i class="fa-solid fa-clock"></i>7 min</span><span><i class="fa-solid fa-shield-halved"></i>Hardening</span></div>
                 <span class="more">Read guide <i class="fa-solid fa-arrow-right"></i></span>
             </a>
             <div class="empty-state" id="emptyState" hidden>No guides match your search. Try “token”, “phishing” or “2FA”.</div>
         </div>
 
         <div class="emergency" role="alert">
-            <span class="e-icon"><i class="fa-solid fa-siren"></i></span>
+            <span class="e-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
             <div>
                 <h2>Account hacked right now?</h2>
                 <p>Don't panic — act fast in this order. Every minute counts before the attacker locks you out:</p>
@@ -134,7 +163,7 @@
         <div class="path">
             <div class="path-step"><strong><span class="n">1</span> Harden</strong>Start with <a href="/security-articles/account-security/">Account Security Basics</a> — 2FA + backup codes + sessions.</div>
             <div class="path-step"><strong><span class="n">2</span> Recognize</strong>Learn the patterns in <a href="/security-articles/phishing/">Phishing Detection</a> so scams die at first glance.</div>
-            <div class="path-step"><strong><span class="n">3</span> Understand</strong>Go deep with <a href="/security-articles/token-grabber/">Token Grabber</a> and <a href="/security-articles/nightcord/">NightCord</a> to know the enemy.</div>
+            <div class="path-step"><strong><span class="n">3</span> Understand</strong>Go deep with <a href="/security-articles/token-grabber/">Token Grabber</a> to know the enemy.</div>
         </div>
     </div>
 </main>
@@ -168,7 +197,7 @@
                 <a href="/legal/privacy-policy/">Privacy Policy</a>
                 <a href="/legal/terms-of-service/">Terms of Service</a>
                 <a href="/legal/imprint/">Imprint</a>
-                <button class="footer-button" id="show-cookie-notice" type="button">Cookie settings</button>
+                <button class="footer-button" id="show-cookie-notice" type="button" aria-label="Cookie settings" title="Cookie settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM19.6 2.2a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8ZM8.6 8.2a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM14.8 12.4a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM9.4 14.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM15.6 17.2a1.05 1.05 0 1 0 0 2.1 1.05 1.05 0 0 0 0-2.1Z"/></svg></button>
             </nav>
         </div>
         <div class="footer-wordmark" aria-hidden="true"><span>Disc-Tools</span></div>

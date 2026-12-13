@@ -8,6 +8,8 @@
         const labels = [...grid.querySelectorAll('.cat-label')];
         const empty = document.getElementById('emptyState');
         const count = document.getElementById('cardCount');
+        const total = document.getElementById('cardTotal');
+        if (total) total.textContent = cards.length;
 
         function filter() {
             const query = input.value.trim().toLowerCase();

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Fake "verify" bots and over-permissioned OAuth apps are a quiet way to lose a server or account. What to check before you click Authorize.">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Disc-Tools">
+    <meta property="og:url" content="https://disc-tools.de/security-articles/malicious-bots/">
+    <meta property="og:title" content="Malicious Bots &amp; OAuth Permissions on Discord | Disc-Tools">
+    <meta property="og:description" content="Fake "verify" bots and over-permissioned OAuth apps are a quiet way to lose a server or account. What to check before you click Authorize.">
+    <meta property="og:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Malicious Bots &amp; OAuth Permissions on Discord | Disc-Tools">
+    <meta name="twitter:description" content="Fake "verify" bots and over-permissioned OAuth apps are a quiet way to lose a server or account. What to check before you click Authorize.">
+    <meta name="twitter:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <title>Malicious Bots &amp; OAuth Permissions on Discord | Disc-Tools</title>
+    <link rel="icon" type="image/svg+xml" href="/static/assets/img/logo.svg?v=20261116-live1">
+    <link rel="stylesheet" href="/static/fa-icons/fa.min.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/site.css?v=20261213-cookie2">
+    <script src="/static/js/auth-status.js?v=20261116-live1" defer></script>
+    <script src="/static/js/header.js?v=20261116-live1" defer></script>
+    <script src="/static/js/consent-ui.js?v=20261213-toggle1" defer></script>
+    <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/learn-security-article.css?v=20261213-polish1">
+    <link rel="canonical" href="https://disc-tools.de/security-articles/malicious-bots/">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Malicious Bots & OAuth Permissions on Discord", "description": "Fake \"verify\" bots and over-permissioned OAuth apps are a quiet way to lose a server or account. What to check before you click Authorize.", "url": "https://disc-tools.de/security-articles/malicious-bots/", "publisher": {"@type": "Organization", "name": "Disc-Tools", "url": "https://disc-tools.de/"}}</script>
+</head>
+<body class="learn-layout">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="header-background" aria-hidden="true"></div>
+        <nav class="nav" aria-label="Main navigation">
+            <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="32" height="32" alt="">Disc-Tools</a>
+            <div class="nav-links">
+                <a href="/tools/">Tools</a>
+                <a href="/learn/" aria-current="true">Learn</a>
+                <a href="/team/">Team</a>
+                <a href="/partners/">Partners</a>
+                <a href="https://dash.disc-tools.de/premium">Premium</a>
+            </div>
+            <div class="account-control">
+                <details class="announcement-notifications" id="announcement-notifications">
+                    <summary aria-label="Announcement notifications">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                        </svg>
+                    </summary>
+                    <div class="announcement-notification-panel">
+                        <ul id="announcement-notification-list" aria-live="polite"><li>Loading announcements…</li></ul>
+                        <button type="button" id="announcement-mark-all" aria-disabled="true">Mark all as read</button>
+                    </div>
+                </details>
+                <a id="account-link" class="button button-outline login" href="https://disc-tools.de/api/auth/login?redirect=/success/login/">Log in</a>
+                <details id="account-menu" class="account-menu" hidden>
+                    <summary id="account-trigger" class="button account-profile"></summary>
+                    <div class="account-dropdown">
+                        <a href="/profile/">Profile</a>
+                        <a href="https://developers.disc-tools.de/">Developers</a>
+                        <a href="https://dash.disc-tools.de/">Dashboard</a>
+                        <a href="https://hosting.disc-tools.de/">Hosting</a>
+                        <a href="https://disc-tools.de/api/auth/logout">Logout</a>
+                    </div>
+                </details>
+            </div>
+        </nav>
+    </header>
+
+        <main id="main" class="page learn-guide learn-guide-security">
+    <div class="container">
+        <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="/learn/">Learn</a><span class="sep" aria-hidden="true">/</span>
+            <a href="/security-articles/">Security</a><span class="sep" aria-hidden="true">/</span>
+            <span aria-current="page">Malicious Bots &amp; OAuth Permissions</span>
+        </nav>
+        <div class="hero">
+            <h1>Malicious Bots &amp; <em>OAuth Permissions</em></h1>
+            <p class="lede">The Authorize button is powerful: one click can hand a stranger your account access or full control of your server. Here is how to read that screen like it matters — because it does.</p>
+            <div class="meta-row">
+                <span class="meta-pill warn"><i class="fa-solid fa-triangle-exclamation"></i>High risk</span>
+                <span class="meta-pill"><i class="fa-solid fa-clock"></i>6 min read</span>
+                <span class="meta-pill"><i class="fa-solid fa-gauge"></i>Intermediate</span>
+            </div>
+        </div>
+        <div class="layout">
+            <aside class="toc" aria-label="Table of contents">
+                <h2>On this page</h2>
+                <a href="#two-different-doors">Two Different Doors: Bots vs. Apps</a>
+                <a href="#reading-the-authorize-screen">Reading the Authorize Screen</a>
+                <a href="#webhook-abuse">A Quick Word on Webhooks</a>
+                <a href="#cleanup-checklist">Cleanup Checklist</a>
+            </aside>
+            <div style="min-width:0">
+                <div class="tldr"><strong><i class="fa-solid fa-bolt"></i> TL;DR</strong><p>Before authorizing any bot or app, check <strong>who made it</strong> and <strong>what it asks for</strong>. A verification or music bot asking for <strong>Administrator</strong> is a red flag, not a formality. And audit Settings &rarr; Authorized Apps regularly — old apps keep their access until you remove them.</p></div>
+                <div class="article" id="article">
+            <h2 id="two-different-doors">Two Different Doors: Bots vs. Apps</h2>
+            <p>Discord has two similar-looking authorization flows, and scammers exploit the confusion between them:</p>
+            <ul>
+                <li><strong>Adding a bot to a server</strong> — you pick a server you manage and grant the bot permissions <em>in that server</em>. The risk is to the server: a malicious or compromised bot with big permissions can delete channels, ban members, or spam.</li>
+                <li><strong>Authorizing an app on your account</strong> (OAuth) — you grant access to <em>your account</em>: your username, email, server list, or the ability to join servers for you. The risk follows you everywhere, not just one server.</li>
+            </ul>
+            <p>Fake "verify" flows blur the two: a server tells you to "verify" by authorizing an app, and the app quietly gets account access it never needed. Verification should happen with a button or captcha inside the server — not by handing an unknown app your account.</p>
+            <h2 id="reading-the-authorize-screen">Reading the Authorize Screen</h2>
+            <div class="tip red">
+                <h3>&#x26A0; Administrator = full control</h3>
+                <p>Administrator bypasses every other permission check. A bot with it can delete channels and roles, ban anyone below it, and read private channels. Almost no legitimate bot needs it — moderation bots need specific permissions like Kick, Ban, and Manage Messages, which can be granted individually.</p>
+            </div>
+            <div class="tip red">
+                <h3>&#x26A0; Manage Roles / Manage Webhooks</h3>
+                <p>Manage Roles lets a bot grant itself or others higher roles (up to its own position) — a classic escalation path. Manage Webhooks lets it post as anyone in any channel. Both deserve a hard look before approving.</p>
+            </div>
+            <div class="tip red">
+                <h3>&#x26A0; Account scopes you don't recognize</h3>
+                <p>On account authorization, look at what is listed: email access, joining servers on your behalf, or reading your connections are rarely needed for a "verification". If the list is longer than the feature requires, cancel.</p>
+            </div>
+            <p>Also check the basics: is the bot verified (checkmark), does it have a real support server and documentation, and did the invite link come from the bot's official site — or from a DM? Invite links can be edited to request more permissions than the bot normally asks for, so prefer adding bots from their official page or Discord's App Directory.</p>
+            <h2 id="webhook-abuse">A Quick Word on Webhooks</h2>
+            <p>Webhooks are URLs that can post messages into a channel with any name and avatar. Anyone who has the URL can use it — no account needed. Treat webhook URLs like passwords: never paste them in public channels, screenshots, or code repositories. If one leaks, delete it in Server Settings &rarr; Integrations &rarr; Webhooks and create a new one. A sudden flood of spam from a "bot" with no bot account behind it is usually a leaked webhook.</p>
+            <h2 id="cleanup-checklist">Cleanup Checklist</h2>
+            <ol>
+                <li><strong>Audit Authorized Apps</strong> — Settings &rarr; Authorized Apps. Remove anything you don't recognize or no longer use.</li>
+                <li><strong>Review server bots</strong> — Server Settings &rarr; Members, filter by role, and check which bots hold Administrator or Manage Roles. Downgrade them to only what they use.</li>
+                <li><strong>Check role positions</strong> — keep bot roles below the roles they should never touch. A bot can only act on members and roles below its own highest role.</li>
+                <li><strong>Rotate leaked webhooks</strong> — delete and recreate any webhook URL that was shared publicly.</li>
+                <li><strong>Read the audit log</strong> after anything odd — Server Settings &rarr; Audit Log shows who (or what) did it. More server-side hardening: <a href="/security-articles/server-raid-protection/">Server Raid &amp; Nuke Protection</a>.</li>
+            </ol>
+                </div>
+                <nav class="pager" aria-label="Previous and next guides">
+                    <a href="/security-articles/fake-nitro/"><small>← Previous</small><strong>Fake Nitro &amp; Free Gift Scams</strong></a>
+                    <a class="next" href="/security-articles/fake-game-downloads/"><small>Next →</small><strong>Fake Game Downloads &amp; Malware</strong></a>
+                </nav>
+                <section class="related">
+                    <h2>Keep reading</h2>
+                    <p>More Discord security research.</p>
+                    <div class="related-grid"><a class="rel-card" href="/security-articles/server-raid-protection/"><i class="fa-solid fa-shield-halved"></i><span><strong>Server Raid &amp; Nuke Protection</strong><small>7 min read · Intermediate</small></span></a><a class="rel-card" href="/security-articles/account-security/"><i class="fa-solid fa-lock"></i><span><strong>Account Security Basics</strong><small>7 min read · Beginner</small></span></a></div>
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="28" height="28" alt="">Disc-Tools</a>
+                <nav class="footer-social-nav" aria-label="Social media">
+                    <ul class="footer-socials">
+                        <li><a href="https://discord.gg/rtRs8rhj5u" aria-label="Discord" title="Discord"><i class="fa-brands fa-discord" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.twitch.tv/disc_tools" aria-label="Twitch" title="Twitch"><i class="fa-brands fa-twitch" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.youtube.com/@disc-tools" aria-label="YouTube" title="YouTube"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a></li>
+                        <li><a href="https://github.com/Disc-Tools/disc-tools.de" aria-label="GitHub" title="GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.instagram.com/disc.tools" aria-label="Instagram" title="Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.tiktok.com/@disc.tools" aria-label="TikTok" title="TikTok"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a></li>
+                        <li><a href="https://x.com/disc_tools" aria-label="X" title="X"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></a></li>
+                    </ul>
+                </nav>
+                <p>Not affiliated with Discord Inc.</p><p><a href="https://www.trustpilot.com/review/disc-tools.de" target="_blank" rel="noopener">Enjoying Disc-Tools? Leave a quick Trustpilot review ⭐</a></p>
+            </div>
+            <nav class="footer-column" aria-labelledby="footer-explore">
+                <h2 id="footer-explore">Explore</h2>
+                <a href="/tools/">Tool directory</a>
+                <a href="/learn/">Discord guides</a>
+                <a href="https://dash.disc-tools.de/">Dashboard</a>
+                <a href="https://status.disc-tools.de/#cat-main-site">Service status</a>
+            </nav>
+            <nav class="footer-column" aria-labelledby="footer-legal">
+                <h2 id="footer-legal"><a href="/legal/">Legal</a></h2>
+                <a href="/legal/privacy-policy/">Privacy Policy</a>
+                <a href="/legal/terms-of-service/">Terms of Service</a>
+                <a href="/legal/imprint/">Imprint</a>
+                <button class="footer-button" id="show-cookie-notice" type="button" aria-label="Cookie settings" title="Cookie settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM19.6 2.2a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8ZM8.6 8.2a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM14.8 12.4a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM9.4 14.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM15.6 17.2a1.05 1.05 0 1 0 0 2.1 1.05 1.05 0 0 0 0-2.1Z"/></svg></button>
+            </nav>
+        </div>
+        <div class="footer-wordmark" aria-hidden="true"><span>Disc-Tools</span></div>
+    </footer>
+    <aside class="cookie-notice ad-consent-notice" id="cookie-notice" aria-labelledby="cookie-title" hidden>
+        <h2 id="cookie-title"><i class="fa-solid fa-cookie-bite" aria-hidden="true"></i> Cookies &amp; storage</h2>
+        <p>Disc-Tools uses essential storage for site features. You can also allow analytics with Umami and advertising with Google AdSense.</p>
+        <div class="cookie-actions ad-consent-actions">
+            <button class="button button-primary" type="button" data-ad-consent="allow">Accept all</button>
+            <button class="button button-outline" type="button" data-ad-consent="deny">Only essentials</button>
+            <button class="button button-outline" id="select-ad-consent" type="button" aria-expanded="false" aria-controls="ad-consent-options">Select <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+        </div>
+        <div class="ad-consent-options" id="ad-consent-options" hidden>
+            <div class="ad-consent-option">
+                <div>
+                    <label for="essential-storage">Essential</label>
+                    <p id="essential-storage-description">Required for login and core features.</p>
+                </div>
+                <input class="ad-consent-switch" id="essential-storage" type="checkbox" role="switch" aria-describedby="essential-storage-description" checked disabled>
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-advertising">Google AdSense advertising</label>
+                <input class="ad-consent-switch" id="allow-advertising" type="checkbox" role="switch">
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-analytics">Umami analytics</label>
+                <input class="ad-consent-switch" id="allow-analytics" type="checkbox" role="switch">
+            </div>
+            <button class="button button-primary" id="save-ad-consent" type="button">Save selection</button>
+        </div>
+        <a class="ad-consent-policy" href="/legal/privacy-policy/">Privacy Policy</a>
+    </aside>
+</body>
+</html>

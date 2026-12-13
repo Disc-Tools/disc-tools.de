@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content=""Try my game" DMs are a classic malware vector that steals Discord tokens and passwords. How to spot them and what to do if you ran the file.">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Disc-Tools">
+    <meta property="og:url" content="https://disc-tools.de/security-articles/fake-game-downloads/">
+    <meta property="og:title" content="Fake Game Downloads &amp; Malware on Discord | Disc-Tools">
+    <meta property="og:description" content=""Try my game" DMs are a classic malware vector that steals Discord tokens and passwords. How to spot them and what to do if you ran the file.">
+    <meta property="og:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Fake Game Downloads &amp; Malware on Discord | Disc-Tools">
+    <meta name="twitter:description" content=""Try my game" DMs are a classic malware vector that steals Discord tokens and passwords. How to spot them and what to do if you ran the file.">
+    <meta name="twitter:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <title>Fake Game Downloads &amp; Malware on Discord | Disc-Tools</title>
+    <link rel="icon" type="image/svg+xml" href="/static/assets/img/logo.svg?v=20261116-live1">
+    <link rel="stylesheet" href="/static/fa-icons/fa.min.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/site.css?v=20261213-cookie2">
+    <script src="/static/js/auth-status.js?v=20261116-live1" defer></script>
+    <script src="/static/js/header.js?v=20261116-live1" defer></script>
+    <script src="/static/js/consent-ui.js?v=20261213-toggle1" defer></script>
+    <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/learn-security-article.css?v=20261213-polish1">
+    <link rel="canonical" href="https://disc-tools.de/security-articles/fake-game-downloads/">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Fake Game Downloads & Malware on Discord", "description": "\"Try my game\" DMs are a classic malware vector that steals Discord tokens and passwords. How to spot them and what to do if you ran the file.", "url": "https://disc-tools.de/security-articles/fake-game-downloads/", "publisher": {"@type": "Organization", "name": "Disc-Tools", "url": "https://disc-tools.de/"}}</script>
+</head>
+<body class="learn-layout">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="header-background" aria-hidden="true"></div>
+        <nav class="nav" aria-label="Main navigation">
+            <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="32" height="32" alt="">Disc-Tools</a>
+            <div class="nav-links">
+                <a href="/tools/">Tools</a>
+                <a href="/learn/" aria-current="true">Learn</a>
+                <a href="/team/">Team</a>
+                <a href="/partners/">Partners</a>
+                <a href="https://dash.disc-tools.de/premium">Premium</a>
+            </div>
+            <div class="account-control">
+                <details class="announcement-notifications" id="announcement-notifications">
+                    <summary aria-label="Announcement notifications">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                        </svg>
+                    </summary>
+                    <div class="announcement-notification-panel">
+                        <ul id="announcement-notification-list" aria-live="polite"><li>Loading announcements…</li></ul>
+                        <button type="button" id="announcement-mark-all" aria-disabled="true">Mark all as read</button>
+                    </div>
+                </details>
+                <a id="account-link" class="button button-outline login" href="https://disc-tools.de/api/auth/login?redirect=/success/login/">Log in</a>
+                <details id="account-menu" class="account-menu" hidden>
+                    <summary id="account-trigger" class="button account-profile"></summary>
+                    <div class="account-dropdown">
+                        <a href="/profile/">Profile</a>
+                        <a href="https://developers.disc-tools.de/">Developers</a>
+                        <a href="https://dash.disc-tools.de/">Dashboard</a>
+                        <a href="https://hosting.disc-tools.de/">Hosting</a>
+                        <a href="https://disc-tools.de/api/auth/logout">Logout</a>
+                    </div>
+                </details>
+            </div>
+        </nav>
+    </header>
+
+        <main id="main" class="page learn-guide learn-guide-security">
+    <div class="container">
+        <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="/learn/">Learn</a><span class="sep" aria-hidden="true">/</span>
+            <a href="/security-articles/">Security</a><span class="sep" aria-hidden="true">/</span>
+            <span aria-current="page">Fake Game Downloads &amp; Malware</span>
+        </nav>
+        <div class="hero">
+            <h1>Fake Game Downloads &amp; <em>Malware</em></h1>
+            <p class="lede">"Hey, can you test my game?" is one of the most successful malware lures on Discord. The file is real, it might even run — and it quietly empties your accounts.</p>
+            <div class="meta-row">
+                <span class="meta-pill danger"><i class="fa-solid fa-triangle-exclamation"></i>Critical</span>
+                <span class="meta-pill"><i class="fa-solid fa-clock"></i>6 min read</span>
+                <span class="meta-pill"><i class="fa-solid fa-gauge"></i>Beginner</span>
+            </div>
+        </div>
+        <div class="layout">
+            <aside class="toc" aria-label="Table of contents">
+                <h2>On this page</h2>
+                <a href="#how-the-lure-works">How the Lure Works</a>
+                <a href="#red-flags">Red Flags</a>
+                <a href="#if-you-ran-it">If You Already Ran It</a>
+                <a href="#checklist">Staying Safe</a>
+            </aside>
+            <div style="min-width:0">
+                <div class="tldr"><strong><i class="fa-solid fa-bolt"></i> TL;DR</strong><p>Never run files sent in Discord DMs — <code>.exe</code>, <code>.scr</code>, <code>.jar</code>, <code>.msi</code>, or archives containing them. Legit games are distributed through stores and official sites, not DM attachments. If you already ran one, treat the PC as compromised and change passwords from a <strong>different, clean device</strong>.</p></div>
+                <div class="article" id="article">
+            <h2 id="how-the-lure-works">How the Lure Works</h2>
+            <p>The message is friendly and personal: a "developer" (often a hacked account) asks you to playtest their game, try a cheat or mod, or join a beta. Sometimes it's framed as a job — "we're hiring testers" — with a fake interview. The download is an executable, sometimes dressed up with a game icon and a plausible name, occasionally inside a .zip or .rar so it slips past filters.</p>
+            <p>When you run it, one of two things happens: nothing visible (it "crashed"), or a simple game actually opens. Either way, in the background it typically steals your Discord token, browser saved passwords and cookies, and crypto wallets, then sends them to the attacker. Because it grabs the token, the attacker often doesn't even need your password — see <a href="/security-articles/token-grabber/">Token Grabber Scam</a> for what that means.</p>
+            <div class="tip red">
+                <h3>&#x26A0; File extensions that should stop you cold</h3>
+                <p><code>.exe</code>, <code>.scr</code> (screensaver — still a program), <code>.msi</code>, <code>.jar</code>, <code>.bat</code>, <code>.ps1</code>, and double extensions like <code>game.png.exe</code>. Windows hides extensions by default, so turn on "File name extensions" in Explorer to see what a file really is.</p>
+            </div>
+            <h2 id="red-flags">Red Flags</h2>
+            <ul>
+                <li><strong>DM attachment distribution:</strong> real indie devs use itch.io, Steam, or their own site — platforms with reputation and malware scanning.</li>
+                <li><strong>Password-protected archives:</strong> "password is 1234" is a classic trick to stop antivirus and Discord from scanning the contents.</li>
+                <li><strong>Urgency and flattery:</strong> "you're one of the few I trust", "beta closes tonight".</li>
+                <li><strong>A friend who doesn't sound like your friend:</strong> hacked accounts send these to the whole friends list. Confirm through another channel.</li>
+                <li><strong>"Disable your antivirus first":</strong> there is no legitimate reason. Ever.</li>
+            </ul>
+            <p>Scanning a file on VirusTotal can help, but it is not proof of safety: fresh malware often isn't detected yet, and a clean result on a file a stranger sent you should not override the red flags above.</p>
+            <h2 id="if-you-ran-it">If You Already Ran It</h2>
+            <p>Assume the machine is compromised until proven otherwise. Order matters:</p>
+            <ol>
+                <li><strong>Disconnect the PC from the internet</strong> (Wi-Fi off / cable out) to cut the malware's connection.</li>
+                <li><strong>From a clean device</strong> (phone or another computer): change your Discord password, then Settings &rarr; Devices &rarr; "Log Out All Known Devices".</li>
+                <li><strong>Change other passwords</strong> that were saved in the browser — email first, then anything financial. Enable 2FA where you can. Do this from the clean device, not the infected PC.</li>
+                <li><strong>Check Authorized Apps</strong> in Discord and remove anything unknown.</li>
+                <li><strong>Clean the PC:</strong> run a full scan with Windows Defender (offline scan) or Malwarebytes. For token stealers, the safest option is reinstalling Windows — a scan can miss things, and you can't un-steal a token.</li>
+                <li><strong>Warn your friends</strong> — your account may already be sending the same file. Full account recovery steps: <a href="/security-articles/account-security/">Account Security Basics</a>.</li>
+            </ol>
+            <h2 id="checklist">Staying Safe</h2>
+            <div class="tip">
+                <h3>Download games like you'd download anything</h3>
+                <p>Only from the developer's official site or a store (Steam, itch.io, Epic). Keep Windows and your browser updated, leave Defender real-time protection on, and be suspicious of any "game", "cheat", or "optimizer" that arrives as a DM attachment. Curious about a sender? Look them up with our <a href="/tools/user-lookup/">User Lookup</a> — a fresh account with a copied avatar is a bad sign.</p>
+            </div>
+                </div>
+                <nav class="pager" aria-label="Previous and next guides">
+                    <a href="/security-articles/malicious-bots/"><small>← Previous</small><strong>Malicious Bots &amp; OAuth Permissions</strong></a>
+                    <a class="next" href="/security-articles/server-raid-protection/"><small>Next →</small><strong>Server Raid &amp; Nuke Protection</strong></a>
+                </nav>
+                <section class="related">
+                    <h2>Keep reading</h2>
+                    <p>More Discord security research.</p>
+                    <div class="related-grid"><a class="rel-card" href="/security-articles/token-grabber/"><i class="fa-solid fa-shield-halved"></i><span><strong>Token Grabber Scam</strong><small>8 min read · Advanced</small></span></a><a class="rel-card" href="/security-articles/phishing/"><i class="fa-solid fa-user-secret"></i><span><strong>Phishing Detection</strong><small>6 min read · Beginner</small></span></a></div>
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="28" height="28" alt="">Disc-Tools</a>
+                <nav class="footer-social-nav" aria-label="Social media">
+                    <ul class="footer-socials">
+                        <li><a href="https://discord.gg/rtRs8rhj5u" aria-label="Discord" title="Discord"><i class="fa-brands fa-discord" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.twitch.tv/disc_tools" aria-label="Twitch" title="Twitch"><i class="fa-brands fa-twitch" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.youtube.com/@disc-tools" aria-label="YouTube" title="YouTube"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a></li>
+                        <li><a href="https://github.com/Disc-Tools/disc-tools.de" aria-label="GitHub" title="GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.instagram.com/disc.tools" aria-label="Instagram" title="Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.tiktok.com/@disc.tools" aria-label="TikTok" title="TikTok"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a></li>
+                        <li><a href="https://x.com/disc_tools" aria-label="X" title="X"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></a></li>
+                    </ul>
+                </nav>
+                <p>Not affiliated with Discord Inc.</p><p><a href="https://www.trustpilot.com/review/disc-tools.de" target="_blank" rel="noopener">Enjoying Disc-Tools? Leave a quick Trustpilot review ⭐</a></p>
+            </div>
+            <nav class="footer-column" aria-labelledby="footer-explore">
+                <h2 id="footer-explore">Explore</h2>
+                <a href="/tools/">Tool directory</a>
+                <a href="/learn/">Discord guides</a>
+                <a href="https://dash.disc-tools.de/">Dashboard</a>
+                <a href="https://status.disc-tools.de/#cat-main-site">Service status</a>
+            </nav>
+            <nav class="footer-column" aria-labelledby="footer-legal">
+                <h2 id="footer-legal"><a href="/legal/">Legal</a></h2>
+                <a href="/legal/privacy-policy/">Privacy Policy</a>
+                <a href="/legal/terms-of-service/">Terms of Service</a>
+                <a href="/legal/imprint/">Imprint</a>
+                <button class="footer-button" id="show-cookie-notice" type="button" aria-label="Cookie settings" title="Cookie settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM19.6 2.2a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8ZM8.6 8.2a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM14.8 12.4a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM9.4 14.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM15.6 17.2a1.05 1.05 0 1 0 0 2.1 1.05 1.05 0 0 0 0-2.1Z"/></svg></button>
+            </nav>
+        </div>
+        <div class="footer-wordmark" aria-hidden="true"><span>Disc-Tools</span></div>
+    </footer>
+    <aside class="cookie-notice ad-consent-notice" id="cookie-notice" aria-labelledby="cookie-title" hidden>
+        <h2 id="cookie-title"><i class="fa-solid fa-cookie-bite" aria-hidden="true"></i> Cookies &amp; storage</h2>
+        <p>Disc-Tools uses essential storage for site features. You can also allow analytics with Umami and advertising with Google AdSense.</p>
+        <div class="cookie-actions ad-consent-actions">
+            <button class="button button-primary" type="button" data-ad-consent="allow">Accept all</button>
+            <button class="button button-outline" type="button" data-ad-consent="deny">Only essentials</button>
+            <button class="button button-outline" id="select-ad-consent" type="button" aria-expanded="false" aria-controls="ad-consent-options">Select <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+        </div>
+        <div class="ad-consent-options" id="ad-consent-options" hidden>
+            <div class="ad-consent-option">
+                <div>
+                    <label for="essential-storage">Essential</label>
+                    <p id="essential-storage-description">Required for login and core features.</p>
+                </div>
+                <input class="ad-consent-switch" id="essential-storage" type="checkbox" role="switch" aria-describedby="essential-storage-description" checked disabled>
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-advertising">Google AdSense advertising</label>
+                <input class="ad-consent-switch" id="allow-advertising" type="checkbox" role="switch">
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-analytics">Umami analytics</label>
+                <input class="ad-consent-switch" id="allow-analytics" type="checkbox" role="switch">
+            </div>
+            <button class="button button-primary" id="save-ad-consent" type="button">Save selection</button>
+        </div>
+        <a class="ad-consent-policy" href="/legal/privacy-policy/">Privacy Policy</a>
+    </aside>
+</body>
+</html>

@@ -77,3 +77,55 @@
     .pager { grid-template-columns: 1fr; }
     .pager .next { text-align: left; }
 }
+
+/* --- 2026-12-13 polish: readable measure, consistent callouts/cards --- */
+.learn-layout .learn-guide-security h1 { font-size: clamp(2.2rem, 5vw, 3.1rem); letter-spacing: -0.03em; }
+.learn-layout .learn-guide-security .hero .lede { margin-top: 14px; font-size: 17.5px; line-height: 1.65; max-width: 62ch; }
+.learn-layout .learn-guide-security .meta-row { margin-top: 20px; }
+.learn-layout .learn-guide-security .meta-pill { padding: 5px 12px; font-size: 12.5px; }
+.learn-layout .learn-guide-security .layout { margin-top: 36px; }
+.learn-layout .learn-guide-security .toc { border-radius: 14px; padding: 20px; }
+.learn-layout .learn-guide-security .toc h2 { margin-bottom: 12px !important; }
+.learn-layout .learn-guide-security .toc a { padding: 7px 10px; margin-left: 0; border-left: none; border-radius: 8px; line-height: 1.45; }
+.learn-layout .learn-guide-security .toc a:hover { background: var(--hover); color: var(--text); }
+.learn-layout .learn-guide-security .toc a.active { background: rgba(88,101,242,0.14); color: var(--text); }
+.learn-layout .learn-guide-security .tldr { border-left: 3px solid var(--blurple); border-radius: 12px; padding: 20px 22px; margin-bottom: 20px; font-size: 15px; }
+.learn-layout .learn-guide-security .article { max-width: 740px; }
+.learn-layout .learn-guide-security .article h2 { font-size: 1.55rem; letter-spacing: -0.02em; margin: 52px 0 16px; padding-top: 30px; border-top: 1px solid var(--border); }
+.learn-layout .learn-guide-security .article h2:first-of-type { margin-top: 8px; padding-top: 0; border-top: none; }
+.learn-layout .learn-guide-security .article p { font-size: 16px; line-height: 1.75; margin-bottom: 18px; }
+.learn-layout .learn-guide-security .article ul,
+.learn-layout .learn-guide-security .article ol { font-size: 15.5px; line-height: 1.75; margin-bottom: 20px; }
+.learn-layout .learn-guide-security .article li::marker { color: var(--accent); font-weight: 600; }
+.learn-layout .learn-guide-security .article a { text-decoration: underline; text-underline-offset: 3px; }
+.learn-layout .learn-guide-security .step,
+.learn-layout .learn-guide-security .tip { border-radius: 14px; padding: 22px 24px; margin-bottom: 14px; }
+.learn-layout .learn-guide-security .step h3,
+.learn-layout .learn-guide-security .tip h3 { font-size: 17px; margin-bottom: 10px; }
+.learn-layout .learn-guide-security .step h3 .num { width: 30px; height: 30px; font-size: 14px; }
+.learn-layout .learn-guide-security .step p,
+.learn-layout .learn-guide-security .tip p { font-size: 15.5px; }
+.learn-layout .learn-guide-security .tip.red,
+.learn-layout .learn-guide-security .warning { border-left: 3px solid #f04747; border-radius: 12px; padding: 22px 24px; margin-bottom: 14px; }
+.learn-layout .learn-guide-security .pager { margin-top: 48px; }
+.learn-layout .learn-guide-security .pager a { border-radius: 14px; padding: 18px 20px; }
+.learn-layout .learn-guide-security .pager a:hover { background: var(--hover); border-color: rgba(88,101,242,0.55); transform: translateY(-2px); }
+.learn-layout .learn-guide-security .related { margin-top: 44px; }
+.learn-layout .learn-guide-security .related h2 { font-size: 20px; margin-bottom: 6px; }
+.learn-layout .learn-guide-security .rel-card { border-radius: 14px; padding: 18px; }
+.learn-layout .learn-guide-security .rel-card:hover { background: var(--hover); border-color: rgba(88,101,242,0.55); transform: translateY(-2px); }
+@media (max-width: 900px) {
+    .learn-layout .learn-guide-security .toc { order: -1; }
+    .learn-layout .learn-guide-security .layout { margin-top: 28px; }
+}
+@media (max-width: 640px) {
+    .learn-layout .learn-guide-security .step,
+    .learn-layout .learn-guide-security .tip,
+    .learn-layout .learn-guide-security .tip.red,
+    .learn-layout .learn-guide-security .warning { padding: 18px; }
+    .learn-layout .learn-guide-security .article h2 { margin-top: 40px; padding-top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .learn-layout .learn-guide-security .pager a:hover,
+    .learn-layout .learn-guide-security .rel-card:hover { transform: none; }
+}
