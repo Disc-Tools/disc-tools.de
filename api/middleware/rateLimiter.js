@@ -45,6 +45,7 @@ const PATH_LIMITS = [
     { tier: 'topgg', paths: ['/api/topgg/webhook'], max: 30, window: 60 * 1000 },
     { tier: 'username-history', paths: ['/api/username-history'], max: 10, window: 60 * 1000 },
     { tier: 'user-lookup', paths: ['/api/user-lookup', '/api/server-lookup', '/api/invite-lookup', '/api/alt-lookup', '/api/fake-lookup'], max: 10, window: 60 * 1000 },
+    { tier: 'plugin', paths: ['/api/plugin'], max: 10, window: 60 * 1000 },
     { tier: 'webhook-manager', paths: ['/api/webhook-manager'], max: 20, window: 60 * 1000 },
 ];
 

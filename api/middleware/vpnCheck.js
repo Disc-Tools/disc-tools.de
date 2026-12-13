@@ -144,6 +144,12 @@ async function vpnMiddleware(req, res, next) {
         }
     }
 
+    // Plugin API: the route itself requires a valid developer API key,
+    // so skip the VPN check (IP bans above still apply). Without this,
+    // plugin users on a VPN - and keyless requests, which should get a
+    // clean 401 - are blocked here because they have no session cookie.
+    if (/^\/plugin\//i.test(req.path)) return next();
+
     // Authenticated users skip VPN check - EXCEPT for /verify (must be without VPN)
     if (!req.path.startsWith('/verify')) {
         const session = await resolveSession(req);

@@ -83,6 +83,7 @@ const snooperRoutes = require('./routes/snooper');
 const sessionsRoutes = require('./routes/sessions');
 const webhookManagerRoutes = require('./routes/webhookManager');
 const userSafetyRoutes = require('./routes/userSafety');
+const pluginRoutes = require('./routes/plugin');
 const newToolsRoutes = require('./routes/newTools');
 const exampleMemberRoutes = require('./routes/exampleMember');
 
@@ -102,6 +103,7 @@ app.use('/', snooperRoutes);
 app.use('/api', sessionsRoutes);
 app.use('/api/webhook-manager', webhookManagerRoutes);
 app.use('/api', userSafetyRoutes);
+app.use('/api', pluginRoutes);
 app.use('/api', newToolsRoutes);
 app.use('/api', exampleMemberRoutes);
 
