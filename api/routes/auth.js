@@ -503,7 +503,7 @@ router.get('/developer-account', requireDeveloperSession, async (req, res) => {
     }
 });
 
-async function runDeveloperTool(req, res, processBody) {
+async function runDeveloperTool(req, res, processBody, endpoint) {
     res.set('Cache-Control', 'no-store');
     if (req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
     const fromLocalProxy = normalizeTokenIP(req.socket.remoteAddress) === '127.0.0.1';
@@ -552,11 +552,11 @@ async function runDeveloperTool(req, res, processBody) {
         if (retryAfter) {
             try {
                 await db.query(`
-                    INSERT INTO developer_api_requests (id, user_id, token_id, token_name, status, duration_ms)
-                    SELECT $1, user_id, id, name, 429, $2
+                    INSERT INTO developer_api_requests (id, user_id, token_id, token_name, status, duration_ms, endpoint)
+                    SELECT $1, user_id, id, name, 429, $2, $5
                     FROM developer_api_tokens
                     WHERE id = $3 AND user_id = $4
-                `, [id, Math.round(performance.now() - started), owner.token_id, owner.user_id]);
+                `, [id, Math.round(performance.now() - started), owner.token_id, owner.user_id, endpoint]);
             } catch (error) {
                 console.warn('[DEVELOPER API] Could not record rate-limited request:', error.code || 'database error');
             }
@@ -580,9 +580,9 @@ async function runDeveloperTool(req, res, processBody) {
                     ))
                 RETURNING id, user_id, name
             )
-            INSERT INTO developer_api_requests (id, user_id, token_id, token_name, status, duration_ms)
-            SELECT $2, user_id, id, name, $3, $4 FROM used
-        `, [digest, id, status, Math.round(performance.now() - started), clientIP, exemptUser]);
+            INSERT INTO developer_api_requests (id, user_id, token_id, token_name, status, duration_ms, endpoint)
+            SELECT $2, user_id, id, name, $3, $4, $7 FROM used
+        `, [digest, id, status, Math.round(performance.now() - started), clientIP, exemptUser, endpoint]);
         if (!result.rowCount) return res.status(401).json({ error: 'A valid API key with API access and an allowed source IP is required.' });
         res.set('X-Request-ID', id).status(status).json({ ...payload, request_id: id });
     } catch {
@@ -596,7 +596,7 @@ router.post('/developer-link-cleaner', (req, res) => runDeveloperTool(req, res, 
     } catch {
         return { status: 400, payload: { error: invalidLink } };
     }
-}));
+}, 'POST /api/v1/link-cleaner'));
 
 router.post('/developer-link-cleaner-batch', (req, res) => runDeveloperTool(req, res, body => {
     const urls = body?.urls;
@@ -611,7 +611,7 @@ router.post('/developer-link-cleaner-batch', (req, res) => runDeveloperTool(req,
         }
     });
     return { status: 200, payload: { results } };
-}));
+}, 'POST /api/v1/link-cleaner/batch'));
 
 router.post('/developer-discord-timestamp', (req, res) => runDeveloperTool(req, res, body => {
     const { datetime, style = 'f' } = body || {};
@@ -629,7 +629,7 @@ router.post('/developer-discord-timestamp', (req, res) => runDeveloperTool(req, 
         return { status: 400, payload: { error: 'Provide a UTC datetime or Unix timestamp in seconds and a valid Discord style.' } };
     }
     return { status: 200, payload: { timestamp, style, markup: `<t:${timestamp}:${style}>` } };
-}));
+}, 'POST /api/v1/discord/timestamp'));
 
 router.get('/developer-status', async (req, res) => {
     if (req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
@@ -686,7 +686,7 @@ async function listDeveloperLogPage(req, res, filters) {
     const referenceTime = 'COALESCE($9::timestamptz, NOW())';
     const [logsResult, keysResult] = await Promise.all([
         db.query(`
-            SELECT id, token_name, created_at, status, duration_ms,
+            SELECT id, token_name, created_at, status, duration_ms, endpoint,
                 to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time,
                 to_char(${referenceTime} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS snapshot_time
                 ${cursor ? '' : ', COUNT(*) OVER()::int AS total_count'}
@@ -726,7 +726,7 @@ router.get('/developer-usage', requireDeveloperSession, requireDeveloperPremium,
         if (req.query.view === 'logs') return await listDeveloperLogPage(req, res, filters);
         const result = await db.query(`
             WITH filtered AS (
-                SELECT id, token_name, created_at, status, duration_ms
+                SELECT id, token_name, created_at, status, duration_ms, endpoint
                 ${developerActivityFilter()}
             ), daily AS (
                 SELECT (created_at AT TIME ZONE 'UTC')::date::text AS day,
