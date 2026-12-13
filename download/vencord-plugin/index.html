@@ -209,6 +209,16 @@
             <p>No key yet? Create one at <a href="https://developers.disc-tools.de/">developers.disc-tools.de</a> — Premium required, shown once, IP allowlist left empty. No Premium yet? <a href="https://dash.disc-tools.de/premium">Get Premium</a> (€4.99, PayPal or card).</p>
         </section>
 
+        <section class="page-section" aria-labelledby="dl-updating">
+            <h2 id="dl-updating">Updating</h2>
+            <p>The plugin checks for updates at most once a day and shows one notification in Discord when a new version is available (you can turn this off with <strong>Check for updates</strong> in the plugin settings). It can't update itself — Vencord userplugins are compiled in and can't be hot-swapped — so updating is one rebuild:</p>
+            <ol class="dl-steps">
+                <li>Download the new zip above (or <code>git pull</code> if you cloned the plugin repo).</li>
+                <li>Replace the <code>discTools</code> folder in <code>Vencord/src/userplugins/</code> with the new one.</li>
+                <li>Run <code>pnpm build</code> in the Vencord folder, then restart Discord. No re-inject needed, and your settings and API key survive.</li>
+            </ol>
+        </section>
+
         <section class="page-section" aria-labelledby="dl-troubleshooting">
             <h2 id="dl-troubleshooting">Troubleshooting</h2>
             <div class="dl-faq">
