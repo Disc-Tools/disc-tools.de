@@ -86,6 +86,7 @@ const userSafetyRoutes = require('./routes/userSafety');
 const pluginRoutes = require('./routes/plugin');
 const newToolsRoutes = require('./routes/newTools');
 const exampleMemberRoutes = require('./routes/exampleMember');
+const christmasRoutes = require('./routes/christmas');
 
 // Register routes
 app.use('/', tiktokRoutes);
@@ -106,6 +107,7 @@ app.use('/api', userSafetyRoutes);
 app.use('/api', pluginRoutes);
 app.use('/api', newToolsRoutes);
 app.use('/api', exampleMemberRoutes);
+app.use('/api', christmasRoutes);
 
 // --- Team Endpoint ---
 const db = require('./db');

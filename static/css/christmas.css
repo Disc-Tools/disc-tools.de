@@ -1,0 +1,50 @@
+/* Christmas catch game — flat, native Disc-Tools style, restrained festive accents */
+.xmas-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.xmas-game-card{background:#1e1f22;border:1px solid #2b2d31;border-radius:16px;padding:16px}
+.xmas-hud{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+.xmas-hud .xmas-stat{background:#2b2d31;border-radius:10px;padding:8px 14px;font-weight:700;min-width:96px;text-align:center}
+.xmas-hud .xmas-stat small{display:block;font-weight:600;color:#b5bac1;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.xmas-lives{color:#ed4245;letter-spacing:2px}
+.xmas-stage{position:relative;border-radius:12px;overflow:hidden;background:#17181c;border:1px solid #2b2d31}
+.xmas-stage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:pointer}
+.xmas-overlay{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(23,24,28,.82)}
+.xmas-overlay[hidden]{display:none}
+.xmas-overlay h2{margin:0;font-size:28px}
+.xmas-overlay p{margin:0;color:#dbdee1;max-width:420px}
+.xmas-overlay .xmas-big-score{font-size:44px;font-weight:800;color:#fff;line-height:1}
+.xmas-status{min-height:24px;margin-top:12px;color:#dbdee1}
+.xmas-status a{color:#8ea1e1}
+.xmas-side{display:flex;flex-direction:column;gap:24px}
+.xmas-card{background:#1e1f22;border:1px solid #2b2d31;border-radius:16px;padding:18px}
+.xmas-card h2{margin-top:0;font-size:20px}
+.xmas-card p,.xmas-card li{color:#dbdee1}
+.xmas-prize{border-left:4px solid #c0392b}
+.xmas-prize strong{color:#fff}
+.xmas-countdown{font-weight:800;color:#fff}
+.xmas-board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.xmas-board li{display:flex;align-items:center;gap:10px;background:#2b2d31;border-radius:10px;padding:7px 10px}
+.xmas-board .xmas-rank{font-weight:800;width:28px;text-align:center;color:#b5bac1}
+.xmas-board li:nth-child(1) .xmas-rank{color:#f1c40f}
+.xmas-board li:nth-child(2) .xmas-rank{color:#dfe3e8}
+.xmas-board li:nth-child(3) .xmas-rank{color:#e67e22}
+.xmas-board img{width:28px;height:28px;border-radius:50%;background:#17181c}
+.xmas-board .xmas-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-weight:600}
+.xmas-board .xmas-score{font-weight:800;color:#fff}
+.xmas-board .xmas-winner-tag{background:#c0392b;color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;text-transform:uppercase;letter-spacing:.05em}
+.xmas-me{margin-top:12px;color:#dbdee1}
+.xmas-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;color:#b5bac1;font-size:14px}
+.xmas-home-banner{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#1e1f22;border:1px solid #2b2d31;border-left:4px solid #c0392b;border-radius:14px;padding:16px 20px;margin:24px 0}
+.xmas-home-banner p{margin:4px 0 0;color:#dbdee1}
+.xmas-home-banner h2{margin:0;font-size:20px}
+@media (max-width:900px){.xmas-layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+.xmas-game-card{padding:12px}
+.xmas-hud{gap:8px}
+.xmas-hud .xmas-stat{flex:1;min-width:0;padding:7px 6px}
+.xmas-stage{min-height:330px}
+.xmas-stage canvas{height:330px}
+.xmas-overlay{gap:9px;padding:16px}
+.xmas-overlay h2{font-size:23px}
+.xmas-overlay p{font-size:14px}
+.xmas-overlay .xmas-big-score{font-size:34px}
+}
