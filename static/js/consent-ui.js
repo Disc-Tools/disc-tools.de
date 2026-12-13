@@ -20,6 +20,46 @@
     // in AdSense (no CMP present), we fall back to our own advertising toggle
     // exactly as before, so nothing regresses in the meantime.
     let adsMode = 'pending';
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let noticeOpen = false;
+    let noticeDismissed = false;
+    let noticeAnimation;
+
+    function animateNotice(entering) {
+        noticeAnimation?.cancel();
+        if (reducedMotion.matches || typeof notice.animate !== 'function') {
+            noticeAnimation = undefined;
+            return undefined;
+        }
+        const hiddenFrame = { opacity: 0, transform: 'translateY(16px)' };
+        const visibleFrame = { opacity: 1, transform: 'translateY(0)' };
+        noticeAnimation = notice.animate(
+            entering ? [hiddenFrame, visibleFrame] : [visibleFrame, hiddenFrame],
+            { duration: entering ? 300 : 240, easing: entering ? 'ease-out' : 'ease-in', fill: 'both' },
+        );
+        return noticeAnimation;
+    }
+
+    function showNotice() {
+        noticeOpen = true;
+        notice.hidden = false;
+        settings?.setAttribute('aria-expanded', 'true');
+        animateNotice(true);
+    }
+
+    function hideNotice() {
+        noticeOpen = false;
+        noticeDismissed = true;
+        settings?.setAttribute('aria-expanded', 'false');
+        const exit = animateNotice(false);
+        if (!exit) {
+            notice.hidden = true;
+            return;
+        }
+        exit.finished.then(() => {
+            if (!noticeOpen) notice.hidden = true;
+        }).catch(() => {});
+    }
 
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -232,7 +272,7 @@
                 return;
             }
         }
-        notice.hidden = true;
+        hideNotice();
         toggleOptions(false);
         settings?.focus();
         if ((adsPushed && adsMode === 'own' && !choice.advertising) || (analyticsStarted && !choice.analytics)) {
@@ -244,8 +284,15 @@
         else void startAds();
     }
 
+    settings?.setAttribute('aria-expanded', 'false');
     settings?.addEventListener('click', () => {
-        notice.hidden = false;
+        if (noticeOpen) {
+            // Toggle closed without saving or changing the stored choice.
+            hideNotice();
+            toggleOptions(false);
+            return;
+        }
+        showNotice();
         toggleOptions(true);
         analytics.focus();
     });
@@ -269,11 +316,11 @@
         // Give Google's message a chance to appear before showing our banner,
         // so EEA visitors do not get two banners at once. Cap the wait so the
         // analytics banner still shows if eligibility/script is slow.
-        const showBanner = () => { notice.hidden = !!choice; };
+        const showBanner = () => { if (!choice && !noticeOpen && !noticeDismissed) showNotice(); };
         const cap = new Promise(resolve => setTimeout(resolve, 6000));
         void Promise.race([startAds(), cap]).then(showBanner, showBanner);
     } else {
-        notice.hidden = !!choice;
+        if (!choice) showNotice();
         void startAds();
     }
 })();

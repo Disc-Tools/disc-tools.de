@@ -8,20 +8,41 @@
     const visibleFrame = { opacity: 1, transform: 'translateY(0)' };
     let animation;
     let openedFromFooter = false;
+    let noticeOpen = false;
 
-    function animateNotice(frames) {
+    function animateNotice(frames, entering) {
         animation?.cancel();
         animation = reducedMotion.matches || typeof notice.animate !== 'function'
             ? undefined
-            : notice.animate(frames, { duration: 200, easing: 'ease-out', fill: 'both' });
+            : notice.animate(frames, {
+                duration: entering ? 300 : 240,
+                easing: entering ? 'ease-out' : 'ease-in',
+                fill: 'both',
+            });
         return animation;
     }
 
     function showNotice(fromFooter) {
         openedFromFooter = fromFooter;
+        noticeOpen = true;
         notice.hidden = false;
-        animateNotice([hiddenFrame, visibleFrame]);
+        reopen?.setAttribute('aria-expanded', 'true');
+        animateNotice([hiddenFrame, visibleFrame], true);
         if (fromFooter) dismiss.focus();
+    }
+
+    async function hideNotice() {
+        noticeOpen = false;
+        reopen?.setAttribute('aria-expanded', 'false');
+        const exit = animateNotice([visibleFrame, hiddenFrame], false);
+        if (exit) {
+            try {
+                await exit.finished;
+            } catch {
+                return;
+            }
+        }
+        if (!noticeOpen) notice.hidden = true;
     }
 
     dismiss.addEventListener('click', async () => {
@@ -31,22 +52,20 @@
             // The notice can still be dismissed for this page visit.
         }
 
-        const exit = animateNotice([visibleFrame, hiddenFrame]);
-        if (exit) {
-            try {
-                await exit.finished;
-            } catch {
-                return;
-            }
-        }
-        if (openedFromFooter || notice.contains(document.activeElement)) {
+        const focusBack = openedFromFooter || notice.contains(document.activeElement);
+        await hideNotice();
+        if (focusBack) {
             (reopen || document.querySelector('.site-header .brand'))?.focus({ preventScroll: true });
         }
-        notice.hidden = true;
     });
 
     if (reopen) {
-        reopen.addEventListener('click', () => showNotice(true));
+        reopen.setAttribute('aria-expanded', 'false');
+        reopen.addEventListener('click', () => {
+            // Toggle closed without writing the dismissed choice.
+            if (noticeOpen) void hideNotice();
+            else showNotice(true);
+        });
         reopen.hidden = false;
     }
     try {
