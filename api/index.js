@@ -84,6 +84,7 @@ const sessionsRoutes = require('./routes/sessions');
 const webhookManagerRoutes = require('./routes/webhookManager');
 const userSafetyRoutes = require('./routes/userSafety');
 const newToolsRoutes = require('./routes/newTools');
+const exampleMemberRoutes = require('./routes/exampleMember');
 
 // Register routes
 app.use('/', tiktokRoutes);
@@ -102,6 +103,7 @@ app.use('/api', sessionsRoutes);
 app.use('/api/webhook-manager', webhookManagerRoutes);
 app.use('/api', userSafetyRoutes);
 app.use('/api', newToolsRoutes);
+app.use('/api', exampleMemberRoutes);
 
 // --- Team Endpoint ---
 const db = require('./db');

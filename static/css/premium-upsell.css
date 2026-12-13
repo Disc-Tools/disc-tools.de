@@ -1,0 +1,42 @@
+/* Disc-Tools: Premium upsell at limit/gate moments.
+   Matches the native tool style: surface card, border, blurple primary. */
+.premium-upsell {
+    max-width: 640px;
+    margin: 0 0 1rem;
+    padding: 22px;
+    border: 1px solid var(--border, #232c40);
+    border-radius: 10px;
+    background: var(--surface, #12161f);
+    text-align: left;
+}
+.premium-upsell-icon { color: var(--accent, #9da5ff); margin-bottom: 10px; }
+.premium-upsell h2 { color: var(--text, #edf1fa); font-size: 20px; margin: 0 0 8px; }
+.premium-upsell p { margin: 0 0 14px; color: var(--muted, #a6b0c5); }
+.premium-upsell ul {
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    color: var(--muted, #a6b0c5);
+    font-size: 14.5px;
+}
+.premium-upsell li { display: flex; gap: 9px; align-items: baseline; padding: 3px 0; }
+.premium-upsell li i { color: var(--accent, #9da5ff); font-size: 12px; }
+.premium-upsell-price { color: var(--text, #edf1fa); font-weight: 650; }
+.premium-upsell-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.premium-upsell-dismiss {
+    font: inherit;
+    color: var(--muted, #a6b0c5);
+    background: transparent;
+    cursor: pointer;
+}
+.premium-upsell-dismiss:hover { background: var(--hover, #171c29); color: var(--text, #edf1fa); }
+.premium-upsell-compact { margin: 0 0 1rem; color: var(--muted, #a6b0c5); font-size: 14px; }
+.premium-upsell-compact a { color: var(--accent, #9da5ff); }
+.premium-upsell-compact a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.premium-remaining { margin: 14px 0 0; color: var(--muted, #a6b0c5); font-size: 13.5px; }
+.premium-remaining a { color: var(--accent, #9da5ff); }
+.premium-remaining a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 520px) {
+    .premium-upsell { padding: 18px; }
+    .premium-upsell-actions .button { flex: 1 1 auto; justify-content: center; }
+}

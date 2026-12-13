@@ -15,7 +15,7 @@
         return 'https://cdn.discordapp.com/badge-icons/' + hash + '.png?size=64';
     };
     var profileBadgeIcon = function (icon) {
-        return icon ? 'https://cdn.discordapp.com/badge-icons/' + icon + '.png?size=64' : null;
+        return /^[\w-]+$/.test(icon || '') ? 'https://cdn.discordapp.com/badge-icons/' + icon + '.png?size=64' : null;
     };
     var BADGES = [
         { value: 1 << 0,  id: 'staff',                  name: 'Discord Staff',       src: badgeIcon('5e74e9b61934fc1f67c65515d1f7e60d') },
@@ -122,24 +122,24 @@
 
     function avatarURL(userId, avatar, size) {
         size = size || 128;
-        if (!avatar) return defaultAvatarURL(userId);
+        if (!/^(?:a_)?[a-f0-9]{32}$/i.test(avatar || '') || !/^\d{17,20}$/.test(userId || '')) return defaultAvatarURL(userId);
         var ext = avatar.startsWith('a_') ? 'gif' : 'webp';
         return 'https://cdn.discordapp.com/avatars/' + userId + '/' + avatar + '.' + ext + '?size=' + size;
     }
 
     function bannerURL(userId, banner) {
-        if (!banner) return null;
+        if (!/^(?:a_)?[a-f0-9]{32}$/i.test(banner || '') || !/^\d{17,20}$/.test(userId || '')) return null;
         var ext = banner.startsWith('a_') ? 'gif' : 'webp';
         return 'https://cdn.discordapp.com/banners/' + userId + '/' + banner + '.' + ext + '?size=600';
     }
 
     function avatarDecorationURL(asset) {
-        if (!asset) return null;
+        if (!/^[\w-]+$/.test(asset || '')) return null;
         return 'https://cdn.discordapp.com/avatar-decoration-presets/' + asset + '.png';
     }
 
     function clanBadgeURL(guildId, badge) {
-        if (!guildId || !badge) return null;
+        if (!/^\d{17,20}$/.test(guildId || '') || !/^[\w-]+$/.test(badge || '')) return null;
         return 'https://cdn.discordapp.com/clan-badges/' + guildId + '/' + badge + '.png?size=16';
     }
 
@@ -219,6 +219,47 @@
         return '<div class="lookup-error"><i class="fa-solid fa-circle-exclamation"></i><p>' + esc(msg) + '</p></div>';
     }
 
+    function premiumUpsellHTML(headline, sub) {
+        return '<div class="premium-upsell">' +
+            '<i class="fa-solid fa-crown premium-upsell-icon" aria-hidden="true"></i>' +
+            '<h2>' + headline + '</h2><p>' + sub + '</p>' +
+            '<ul>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Unlimited Username Checker, Account Checker, User, Server and Invite lookups</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Alt Account Lookup and Username History included</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Ad-free, HD quote GIFs without a watermark, up to 3 server backups per server across 10 servers</li>' +
+            '</ul>' +
+            '<p><span class="premium-upsell-price">\u20ac4.99/month</span>, or \u20ac4.99 for a single month with no renewal. Pay with PayPal or card.</p>' +
+            '<div class="premium-upsell-actions">' +
+            '<a class="button button-primary" href="https://dash.disc-tools.de/premium"><i class="fa-solid fa-crown" aria-hidden="true"></i>Get Premium</a>' +
+            '<button type="button" class="button button-outline premium-upsell-dismiss" data-premium-dismiss>Not now</button>' +
+            '</div></div>';
+    }
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-premium-dismiss]') : null;
+        if (!btn) return;
+        var card = btn.closest('.premium-upsell');
+        if (card) card.outerHTML = '<p class="premium-upsell-compact">Premium unlocks this for \u20ac4.99/month (PayPal or card) \u2014 <a href="https://dash.disc-tools.de/premium">see Premium</a>.</p>';
+    });
+
+    var remainingEl = document.createElement('p');
+    remainingEl.className = 'premium-remaining';
+    remainingEl.hidden = true;
+    if (form && form.parentNode) form.parentNode.insertBefore(remainingEl, form.nextSibling);
+    function showRemaining(data) {
+        if (!data || !data.isLoggedIn || data.isPremium || typeof data.remaining !== 'number') { remainingEl.hidden = true; return; }
+        var maxFree = data.maxFree || 3;
+        if (data.remaining <= 0) {
+            remainingEl.hidden = true;
+            if (!resultEl.innerHTML) resultEl.innerHTML = premiumUpsellHTML('You\'ve used your 3 free lookups', 'User Lookup and Account Checker share the same 3 free lookups, and they are used up. Premium removes the limit.');
+            return;
+        }
+        remainingEl.hidden = false;
+        remainingEl.innerHTML = data.remaining === 1
+            ? 'This is your last free lookup (1 of ' + maxFree + ' left). <a href="https://dash.disc-tools.de/premium">Premium</a> is unlimited.'
+            : data.remaining + ' of ' + maxFree + ' free lookups left. <a href="https://dash.disc-tools.de/premium">Premium</a> is unlimited.';
+    }
+    fetch('/api/user-lookup/eligibility', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(showRemaining).catch(function () {});
+
     function infoItem(safeLabel, safeValue, sub) {
         return '<div class="result-info-item">' +
             '<span class="result-info-label">' + safeLabel + '</span>' +
@@ -287,7 +328,7 @@
             ? ' style="background-color:' + accent + '"'
             : '';
 
-        var profileBadges = Array.isArray(u.badges) ? u.badges.filter(function (b) { return b && b.icon; }) : [];
+        var profileBadges = Array.isArray(u.badges) ? u.badges.filter(function (b) { return b && profileBadgeIcon(b.icon); }) : [];
         var profileIds = {};
         profileBadges.forEach(function (b) { if (b.id) profileIds[b.id] = true; });
         var flagBadges = getBadges(u.public_flags || 0).filter(function (b) { return !b.id || !profileIds[b.id]; });
@@ -435,7 +476,7 @@
         if (banner) copyRows += copyRow('Banner URL', bannerURL(u.id, u.banner));
         if (discordTs) copyRows += copyRow('Discord Timestamp', discordTs);
 
-        var externalLink = 'https://discord.com/users/' + encodeURIComponent(u.id);
+        var externalLink = /^\d{17,20}$/.test(u.id || '') ? 'https://discord.com/users/' + u.id : '#';
 
         resultEl.innerHTML =
             '<div class="result-card">' +
@@ -497,7 +538,7 @@
     var submit = document.getElementById('lookup-submit');
     var login = document.querySelector('.lookup-login');
 
-    function lookup(id) {
+    function lookup(id, attempt) {
         if (submit.disabled) return;
         if (!/^\d{17,20}$/.test(id)) {
             resultEl.innerHTML = errorHTML('That doesn\'t look like a valid Discord user ID. IDs are 17-20 digits long.');
@@ -510,15 +551,29 @@
         resultEl.innerHTML = loadingHTML('Looking up...');
 
         fetch('/api/user-lookup/' + encodeURIComponent(id), { cache: 'no-store' })
-            .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; }); })
+            .then(function (r) {
+                var ct = r.headers.get('content-type') || '';
+                if (ct.indexOf('application/json') === -1) {
+                    if (r.status === 429) return { ok: false, status: 429, body: { error: 'Too many requests' } };
+                    throw new Error('Unexpected server response (please try again).');
+                }
+                return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; });
+            })
             .then(function (res) {
+                if (res.status === 429 && !attempt) {
+                    resultEl.innerHTML = loadingHTML('Rate limited, retrying in a few seconds...');
+                    setTimeout(function () { lookup(id, 1); }, 2600);
+                    throw '__retry__';
+                }
                 if (!res.ok || !res.body || res.body.error) {
                     if (res.status === 401) {
                         login.hidden = false;
                         throw 'Log in with Discord to use User Lookup.';
                     }
                     var msg = res.body && res.body.error;
-                    if (msg && /400|invalid/i.test(msg)) msg = 'Invalid user ID.';
+                    if (res.status === 403 && msg === 'Free limit reached') { remainingEl.hidden = true; resultEl.innerHTML = premiumUpsellHTML('You\'ve used your 3 free lookups', 'User Lookup and Account Checker share the same 3 free lookups, and they are used up. Premium removes the limit.'); throw '__limit__'; }
+                    if (res.status === 429) msg = 'Too many requests \u2014 wait a few seconds and try again.';
+                    else if (msg && /400|invalid/i.test(msg)) msg = 'Invalid user ID.';
                     else if (!msg || /500|failed/i.test(msg)) msg = 'Failed to fetch user.';
                     throw msg;
                 }
@@ -537,7 +592,7 @@
                 if (account) renderResult(account);
             })
             .catch(function (err) {
-                resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
+                if (err !== '__retry__' && err !== '__limit__') resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
             }).finally(function () { submit.disabled = false; });
     }
 
@@ -552,7 +607,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hint-example'), function (el) {
         el.addEventListener('click', function () {
             input.value = el.getAttribute('data-id');
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         });
     });
 

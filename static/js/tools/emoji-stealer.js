@@ -65,7 +65,22 @@
     }
 
     /* ---------- Render ---------- */
+/* Only http(s) URLs from API responses may reach href/src (blocks file:, javascript:, data:). */
+    function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
+    function sanitizeUrls(o) {
+        if (Array.isArray(o)) { o.forEach(sanitizeUrls); return o; }
+        if (o && typeof o === 'object') {
+            Object.keys(o).forEach(function (k) {
+                var v = o[k];
+                if (typeof v === 'string' && /^[a-z][a-z0-9+.\-]*:/i.test(v) && !/^https?:\/\//i.test(v)) o[k] = null;
+                else sanitizeUrls(v);
+            });
+        }
+        return o;
+    }
+
     function renderResult(t) {
+        sanitizeUrls(t);
         var isSticker = t.type === 'sticker';
         var displayName = t.name || (isSticker ? 'Sticker ' + t.id : 'Emoji ' + t.id);
         var typeBadge = isSticker ? badge('Sticker', 'es-badge-sticker', 'face-grin-wide')
@@ -131,7 +146,7 @@
     }
 
     /* ---------- Lookup logic ---------- */
-    function lookup(raw) {
+    function lookup(raw, attempt) {
         var value = String(raw || '').trim();
         var markup = value.match(/^<(a)?:(\w+):(\d{17,20})>$/);
         var legacy = value.match(/^:(\w+):(\d{17,20})$/);
@@ -152,14 +167,21 @@
             .then(function (r) {
                 var ct = r.headers.get('content-type') || '';
                 if (ct.indexOf('application/json') === -1) {
+                    if (r.status === 429) return { ok: false, status: 429, body: { error: 'Too many requests' } };
                     throw new Error('Unexpected server response (please try again).');
                 }
                 return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; });
             })
             .then(function (res) {
+                if (res.status === 429 && !attempt) {
+                    resultEl.innerHTML = loadingHTML('Rate limited, retrying in a few seconds...');
+                    setTimeout(function () { lookup(raw, 1); }, 2600);
+                    throw '__retry__';
+                }
                 if (!res.ok || !res.body || res.body.error) {
                     var msg = res.body && res.body.error;
-                    if (res.status === 404 && res.body && res.body.hint) msg = res.body.hint;
+                    if (res.status === 429) msg = 'Too many requests \u2014 wait a few seconds and try again.';
+                    else if (res.status === 404 && res.body && res.body.hint) msg = res.body.hint;
                     else if (res.status === 404) msg = 'Emoji or sticker not found.';
                     else if (res.status === 422) msg = 'Lottie stickers cannot be downloaded as images.';
                     else if (!msg || /500|failed/i.test(msg)) msg = 'Failed to fetch asset.';
@@ -168,7 +190,7 @@
                 renderResult(res.body);
             })
             .catch(function (err) {
-                resultEl.innerHTML = errorHTML(err || 'Failed to fetch asset.');
+                if (err !== '__retry__') resultEl.innerHTML = errorHTML(err || 'Failed to fetch asset.');
             });
     }
 
@@ -199,7 +221,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hint-example'), function (el) {
         el.addEventListener('click', function () {
             input.value = el.getAttribute('data-value');
-            if (form) form.dispatchEvent(new Event('submit'));
+            if (form) form.requestSubmit();
         });
     });
 

@@ -34,6 +34,28 @@
         '</div>';
     }
 
+    function premiumUpsellHTML(headline, sub) {
+        return '<div class="premium-upsell">' +
+            '<i class="fa-solid fa-crown premium-upsell-icon" aria-hidden="true"></i>' +
+            '<h2>' + headline + '</h2><p>' + sub + '</p>' +
+            '<ul>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Unlimited Username Checker, Account Checker, User, Server and Invite lookups</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Alt Account Lookup and Username History included</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Ad-free, HD quote GIFs without a watermark, up to 3 server backups per server across 10 servers</li>' +
+            '</ul>' +
+            '<p><span class="premium-upsell-price">\u20ac4.99/month</span>, or \u20ac4.99 for a single month with no renewal. Pay with PayPal or card.</p>' +
+            '<div class="premium-upsell-actions">' +
+            '<a class="button button-primary" href="https://dash.disc-tools.de/premium"><i class="fa-solid fa-crown" aria-hidden="true"></i>Get Premium</a>' +
+            '<button type="button" class="button button-outline premium-upsell-dismiss" data-premium-dismiss>Not now</button>' +
+            '</div></div>';
+    }
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-premium-dismiss]') : null;
+        if (!btn) return;
+        var card = btn.closest('.premium-upsell');
+        if (card) card.outerHTML = '<p class="premium-upsell-compact">Premium unlocks this for \u20ac4.99/month (PayPal or card) \u2014 <a href="https://dash.disc-tools.de/premium">see Premium</a>.</p>';
+    });
+
     function loadingHTML(msg) {
         return '<div class="lookup-loading"><i class="fa-solid fa-spinner fa-spin fa-2x"></i><br>' + esc(msg) + '</div>';
     }
@@ -147,7 +169,8 @@
                 if (!res.ok || !res.body || res.body.error) {
                     var msg = res.body && res.body.error;
                     if (res.status === 401) msg = 'You need to be logged in to use Alt Account Lookup.';
-                    else if (res.status === 403 && msg === 'Alt Account Lookup is a Premium feature') msg += '.';
+                    else if (res.status === 403 && msg === 'Alt Account Lookup is a Premium feature') { resultEl.innerHTML = premiumUpsellHTML('Alt Account Lookup is a Premium feature', 'See which accounts are linked to a user through verification records. Premium unlocks it right away.'); throw '__limit__'; }
+                    else if (res.status === 429) msg = 'Too many requests \u2014 wait a few seconds and try again.';
                     else if (res.status === 404) msg = 'User not found.';
                     else if (!msg || /500|failed/i.test(msg)) msg = 'Failed to fetch user.';
                     throw msg;
@@ -155,7 +178,7 @@
                 renderResult(res.body);
             })
             .catch(function (err) {
-                resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
+                if (err !== '__limit__') resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
             }).finally(function () { submit.disabled = false; });
     }
 
@@ -170,18 +193,16 @@
                 if (!res.isLoggedIn) {
                     gateEl.innerHTML = gateHTML(
                         'Login required',
-                        'Alt Account Lookup is a Premium feature. Log in with Discord to check if your account is eligible.',
+                        'Alt Account Lookup is a Premium feature (\u20ac4.99/month, PayPal or card). Log in with Discord to check if your account is eligible.',
                         '<i class="fa-solid fa-right-to-bracket"></i> Login with Discord',
                         'https://disc-tools.de/api/auth/login?redirect=/tools/alt-account-lookup/'
                     );
                     return;
                 }
                 if (!res.eligible || !res.isPremium) {
-                    gateEl.innerHTML = gateHTML(
-                        'Premium feature',
-                        'Alt Account Lookup is only available to Premium members. Upgrade to unlock alt account detection and more tools.',
-                        '<i class="fa-solid fa-crown"></i> Get Premium',
-                        'https://dash.disc-tools.de/premium'
+                    gateEl.innerHTML = premiumUpsellHTML(
+                        'Alt Account Lookup is a Premium feature',
+                        'See which accounts are linked to a user through verification records. Premium unlocks it right away.'
                     );
                     return;
                 }
@@ -211,7 +232,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hint-example'), function (el) {
         el.addEventListener('click', function () {
             input.value = el.getAttribute('data-id');
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         });
     });
 

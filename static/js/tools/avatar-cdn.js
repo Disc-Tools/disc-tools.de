@@ -74,7 +74,22 @@
     });
 
     /* ---------- Render ---------- */
+/* Only http(s) URLs from API responses may reach href/src (blocks file:, javascript:, data:). */
+    function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
+    function sanitizeUrls(o) {
+        if (Array.isArray(o)) { o.forEach(sanitizeUrls); return o; }
+        if (o && typeof o === 'object') {
+            Object.keys(o).forEach(function (k) {
+                var v = o[k];
+                if (typeof v === 'string' && /^[a-z][a-z0-9+.\-]*:/i.test(v) && !/^https?:\/\//i.test(v)) o[k] = null;
+                else sanitizeUrls(v);
+            });
+        }
+        return o;
+    }
+
     function renderResult(t) {
+        sanitizeUrls(t);
         var display = t.globalName || t.username || 'Unknown user';
         var animBadge = t.animated ? badge('Animated', 'es-badge-animated', 'wand-magic-sparkles') : '';
         var defaultBadge = !t.hasAvatar ? badge('Default avatar', 'es-badge-emoji', 'user') : '';
@@ -238,7 +253,7 @@
     }
 
     /* ---------- Lookup logic ---------- */
-    function lookup(id) {
+    function lookup(id, attempt) {
         if (!/^\d{17,20}$/.test(id)) {
             resultEl.innerHTML = errorHTML('That doesn\'t look like a valid Discord user ID. IDs are 17-20 digits long.');
             return;
@@ -251,21 +266,28 @@
             .then(function (r) {
                 var ct = r.headers.get('content-type') || '';
                 if (ct.indexOf('application/json') === -1) {
+                    if (r.status === 429) return { ok: false, status: 429, body: { error: 'Too many requests' } };
                     throw new Error('Unexpected server response (please try again).');
                 }
                 return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; });
             })
             .then(function (res) {
+                if (res.status === 429 && !attempt) {
+                    resultEl.innerHTML = loadingHTML('Rate limited, retrying in a few seconds...');
+                    setTimeout(function () { lookup(id, 1); }, 2600);
+                    throw '__retry__';
+                }
                 if (!res.ok || !res.body || res.body.error) {
                     var msg = res.body && res.body.error;
-                    if (res.status === 404) msg = 'User not found.';
+                    if (res.status === 429) msg = 'Too many requests \u2014 wait a few seconds and try again.';
+                    else if (res.status === 404) msg = 'User not found.';
                     else if (!msg || /500|failed/i.test(msg)) msg = 'Failed to fetch user.';
                     throw msg;
                 }
                 renderResult(res.body);
             })
             .catch(function (err) {
-                resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
+                if (err !== '__retry__') resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
             });
     }
 
@@ -291,7 +313,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hint-example'), function (el) {
         el.addEventListener('click', function () {
             input.value = el.getAttribute('data-id');
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         });
     });
 })();

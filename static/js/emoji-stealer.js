@@ -199,7 +199,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hint-example'), function (el) {
         el.addEventListener('click', function () {
             input.value = el.getAttribute('data-value');
-            if (form) form.dispatchEvent(new Event('submit'));
+            if (form) form.requestSubmit();
         });
     });
 

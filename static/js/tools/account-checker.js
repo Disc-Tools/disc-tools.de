@@ -44,7 +44,7 @@
     }
 
     function avatarURL(userId, avatar) {
-        if (!avatar) return defaultAvatarURL(userId);
+        if (!/^(?:a_)?[a-f0-9]{32}$/i.test(avatar || '') || !/^\d{17,20}$/.test(userId || '')) return defaultAvatarURL(userId);
         var ext = avatar.startsWith('a_') ? 'gif' : 'webp';
         return 'https://cdn.discordapp.com/avatars/' + userId + '/' + avatar + '.' + ext + '?size=256';
     }
@@ -56,6 +56,47 @@
     function errorHTML(msg) {
         return '<div class="lookup-error"><i class="fa-solid fa-circle-exclamation"></i><p>' + esc(msg) + '</p></div>';
     }
+
+    function premiumUpsellHTML(headline, sub) {
+        return '<div class="premium-upsell">' +
+            '<i class="fa-solid fa-crown premium-upsell-icon" aria-hidden="true"></i>' +
+            '<h2>' + headline + '</h2><p>' + sub + '</p>' +
+            '<ul>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Unlimited Username Checker, Account Checker, User, Server and Invite lookups</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Alt Account Lookup and Username History included</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Ad-free, HD quote GIFs without a watermark, up to 3 server backups per server across 10 servers</li>' +
+            '</ul>' +
+            '<p><span class="premium-upsell-price">\u20ac4.99/month</span>, or \u20ac4.99 for a single month with no renewal. Pay with PayPal or card.</p>' +
+            '<div class="premium-upsell-actions">' +
+            '<a class="button button-primary" href="https://dash.disc-tools.de/premium"><i class="fa-solid fa-crown" aria-hidden="true"></i>Get Premium</a>' +
+            '<button type="button" class="button button-outline premium-upsell-dismiss" data-premium-dismiss>Not now</button>' +
+            '</div></div>';
+    }
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-premium-dismiss]') : null;
+        if (!btn) return;
+        var card = btn.closest('.premium-upsell');
+        if (card) card.outerHTML = '<p class="premium-upsell-compact">Premium unlocks this for \u20ac4.99/month (PayPal or card) \u2014 <a href="https://dash.disc-tools.de/premium">see Premium</a>.</p>';
+    });
+
+    var remainingEl = document.createElement('p');
+    remainingEl.className = 'premium-remaining';
+    remainingEl.hidden = true;
+    if (form && form.parentNode) form.parentNode.insertBefore(remainingEl, form.nextSibling);
+    function showRemaining(data) {
+        if (!data || !data.isLoggedIn || data.isPremium || typeof data.remaining !== 'number') { remainingEl.hidden = true; return; }
+        var maxFree = data.maxFree || 3;
+        if (data.remaining <= 0) {
+            remainingEl.hidden = true;
+            if (!resultEl.innerHTML) resultEl.innerHTML = premiumUpsellHTML('You\'ve used your 3 free lookups', 'Account Checker and User Lookup share the same 3 free lookups, and they are used up. Premium removes the limit.');
+            return;
+        }
+        remainingEl.hidden = false;
+        remainingEl.innerHTML = data.remaining === 1
+            ? 'This is your last free lookup (1 of ' + maxFree + ' left). <a href="https://dash.disc-tools.de/premium">Premium</a> is unlimited.'
+            : data.remaining + ' of ' + maxFree + ' free lookups left. <a href="https://dash.disc-tools.de/premium">Premium</a> is unlimited.';
+    }
+    fetch('/api/user-lookup/eligibility', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(showRemaining).catch(function () {});
 
     /* ---------- Profile score ---------- */
     function computeScore(u, manualBadges) {
@@ -320,7 +361,8 @@
                         login.hidden = false;
                         msg = 'Log in with Discord to use Account Checker.';
                     }
-                    else if (res.status === 403 && msg === 'Free limit reached') msg = 'You\'ve reached the free limit of 3 lookups. Premium members have unlimited lookups.';
+                    else if (res.status === 403 && msg === 'Free limit reached') { remainingEl.hidden = true; resultEl.innerHTML = premiumUpsellHTML('You\'ve used your 3 free lookups', 'Account Checker and User Lookup share the same 3 free lookups, and they are used up. Premium removes the limit.'); throw '__limit__'; }
+                    else if (res.status === 429) msg = 'Too many requests \u2014 wait a few seconds and try again.';
                     else if (res.status === 404) msg = 'User not found.';
                     else if (!msg || /500|failed/i.test(msg)) msg = 'Failed to fetch user.';
                     throw msg;
@@ -340,7 +382,7 @@
                 if (account) renderResult(account);
             })
             .catch(function (err) {
-                resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
+                if (err !== '__limit__') resultEl.innerHTML = errorHTML(err || 'Failed to fetch user.');
             }).finally(function () { submit.disabled = false; });
     }
 
@@ -365,7 +407,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hint-example'), function (el) {
         el.addEventListener('click', function () {
             input.value = el.getAttribute('data-id');
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         });
     });
 

@@ -338,7 +338,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hint-example'), function (el) {
         el.addEventListener('click', function () {
             input.value = el.getAttribute('data-id');
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         });
     });
 

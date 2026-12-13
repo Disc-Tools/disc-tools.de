@@ -84,7 +84,7 @@
                     var prefilled = params.get('userid') || params.get('id');
                     if (prefilled && /^\d{17,20}$/.test(prefilled)) {
                         input.value = prefilled;
-                        form.dispatchEvent(new Event('submit'));
+                        form.requestSubmit();
                     }
                     return;
                 }
@@ -265,7 +265,7 @@
         el.addEventListener('click', function () {
             if (!isUnlocked) return;
             input.value = el.getAttribute('data-id');
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         });
     });
 

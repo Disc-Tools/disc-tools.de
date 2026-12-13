@@ -48,6 +48,47 @@
         return '<div class="lookup-error"><i class="fa-solid fa-circle-exclamation"></i><p>' + esc(msg) + '</p></div>';
     }
 
+    function premiumUpsellHTML(headline, sub) {
+        return '<div class="premium-upsell">' +
+            '<i class="fa-solid fa-crown premium-upsell-icon" aria-hidden="true"></i>' +
+            '<h2>' + headline + '</h2><p>' + sub + '</p>' +
+            '<ul>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Unlimited Username Checker, Account Checker, User, Server and Invite lookups</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Alt Account Lookup and Username History included</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Ad-free, HD quote GIFs without a watermark, up to 3 server backups per server across 10 servers</li>' +
+            '</ul>' +
+            '<p><span class="premium-upsell-price">\u20ac4.99/month</span>, or \u20ac4.99 for a single month with no renewal. Pay with PayPal or card.</p>' +
+            '<div class="premium-upsell-actions">' +
+            '<a class="button button-primary" href="https://dash.disc-tools.de/premium"><i class="fa-solid fa-crown" aria-hidden="true"></i>Get Premium</a>' +
+            '<button type="button" class="button button-outline premium-upsell-dismiss" data-premium-dismiss>Not now</button>' +
+            '</div></div>';
+    }
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-premium-dismiss]') : null;
+        if (!btn) return;
+        var card = btn.closest('.premium-upsell');
+        if (card) card.outerHTML = '<p class="premium-upsell-compact">Premium unlocks this for \u20ac4.99/month (PayPal or card) \u2014 <a href="https://dash.disc-tools.de/premium">see Premium</a>.</p>';
+    });
+
+    var remainingEl = document.createElement('p');
+    remainingEl.className = 'premium-remaining';
+    remainingEl.hidden = true;
+    if (form && form.parentNode) form.parentNode.insertBefore(remainingEl, form.nextSibling);
+    function showRemaining(data) {
+        if (!data || !data.isLoggedIn || data.isPremium || typeof data.remaining !== 'number') { remainingEl.hidden = true; return; }
+        var maxFree = data.maxFree || 3;
+        if (data.remaining <= 0) {
+            remainingEl.hidden = true;
+            if (!resultEl.innerHTML) resultEl.innerHTML = premiumUpsellHTML('You\'ve used your 3 free Server lookups', 'Free accounts get 3 Server Lookup checks in total. Premium removes the limit.');
+            return;
+        }
+        remainingEl.hidden = false;
+        remainingEl.innerHTML = data.remaining === 1
+            ? 'This is your last free lookup (1 of ' + maxFree + ' left). <a href="https://dash.disc-tools.de/premium">Premium</a> is unlimited.'
+            : data.remaining + ' of ' + maxFree + ' free lookups left. <a href="https://dash.disc-tools.de/premium">Premium</a> is unlimited.';
+    }
+    fetch('/api/server-lookup/eligibility', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(showRemaining).catch(function () {});
+
     function infoItem(safeLabel, safeValue, sub) {
         return '<div class="result-info-item">' +
             '<span class="result-info-label">' + safeLabel + '</span>' +
@@ -93,7 +134,7 @@
     }
 
     function avatarFor(member) {
-        if (member.avatar_url) return member.avatar_url;
+        if (safeUrl(member.avatar_url)) return member.avatar_url;
         return 'https://cdn.discordapp.com/embed/avatars/0.png';
     }
 
@@ -136,6 +177,9 @@
     }
 
 
+
+/* Only http(s) URLs from API responses may reach href/src (blocks file:, javascript:, data:). */
+    function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
 
     /* ---------- Render result ---------- */
     function renderResult(g) {
@@ -194,9 +238,9 @@
         if (g.instant_invite) copyRows += copyRow('Invite URL', g.instant_invite);
         copyRows += copyRow('Widget JSON', g.widget_url || '');
 
-        var bannerBg = g.banner_url || null;
-        var iconHTML = g.icon_url
-            ? '<img class="result-avatar" src="' + esc(g.icon_url) + '" alt="' + esc(g.name) + '">'
+        var bannerBg = safeUrl(g.banner_url);
+        var iconHTML = safeUrl(g.icon_url)
+            ? '<img class="result-avatar" src="' + esc(safeUrl(g.icon_url)) + '" alt="' + esc(g.name) + '">'
             : '<div class="result-avatar result-avatar-fallback"><i class="fa-solid fa-server" aria-hidden="true"></i></div>';
 
         var invite = /^https:\/\/(?:discord\.gg\/|(?:www\.)?discord(?:app)?\.com\/invite\/)[a-z0-9-]+\/?$/i.test(g.instant_invite) ? g.instant_invite : null;
@@ -282,7 +326,7 @@
     /* ---------- Lookup logic ---------- */
     var login = document.querySelector('.lookup-login');
 
-    function lookup(id) {
+    function lookup(id, attempt) {
         if (submitBtn.disabled) return;
         if (!/^\d{17,20}$/.test(id)) {
             resultEl.innerHTML = errorHTML('That doesn\'t look like a valid Discord server ID. IDs are 17-20 digits long.');
@@ -303,13 +347,19 @@
                 return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; });
             })
             .then(function (res) {
+                if (res.status === 429 && !attempt) {
+                    resultEl.innerHTML = loadingHTML('Rate limited, retrying in a few seconds...');
+                    setTimeout(function () { lookup(id, 1); }, 2600);
+                    throw '__retry__';
+                }
                 if (!res.ok || !res.body || res.body.error) {
                     var msg = res.body && res.body.error;
                     if (res.status === 401) {
                         login.hidden = false;
                         msg = 'Log in with Discord to use Server Lookup.';
                     }
-                    else if (res.status === 403 && msg === 'Free limit reached') msg = 'You\'ve reached the free limit of 3 lookups. Premium members have unlimited lookups.';
+                    else if (res.status === 403 && msg === 'Free limit reached') { remainingEl.hidden = true; resultEl.innerHTML = premiumUpsellHTML('You\'ve used your 3 free Server lookups', 'Free accounts get 3 Server Lookup checks in total. Premium removes the limit.'); throw '__limit__'; }
+                    else if (res.status === 429) msg = 'Too many requests \u2014 wait a few seconds and try again.';
                     else if (res.status === 404) msg = 'Server not found or its widget is disabled.';
                     else if (!msg || /500|failed/i.test(msg)) msg = 'Failed to fetch server.';
                     throw msg;
@@ -317,7 +367,7 @@
                 renderResult(res.body);
             })
             .catch(function (err) {
-                resultEl.innerHTML = errorHTML(err || 'Failed to fetch server.');
+                if (err !== '__retry__' && err !== '__limit__') resultEl.innerHTML = errorHTML(err || 'Failed to fetch server.');
             }).finally(function () { submitBtn.disabled = false; });
     }
 
@@ -332,7 +382,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hint-example'), function (el) {
         el.addEventListener('click', function () {
             input.value = el.getAttribute('data-id');
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         });
     });
 

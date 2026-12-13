@@ -25,6 +25,28 @@
         });
     }
 
+    function premiumUpsellHTML(headline, sub) {
+        return '<div class="premium-upsell">' +
+            '<i class="fa-solid fa-crown premium-upsell-icon" aria-hidden="true"></i>' +
+            '<h2>' + headline + '</h2><p>' + sub + '</p>' +
+            '<ul>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Unlimited Username Checker, Account Checker, User, Server and Invite lookups</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Alt Account Lookup and Username History included</li>' +
+            '<li><i class="fa-solid fa-check" aria-hidden="true"></i>Ad-free, HD quote GIFs without a watermark, up to 3 server backups per server across 10 servers</li>' +
+            '</ul>' +
+            '<p><span class="premium-upsell-price">\u20ac4.99/month</span>, or \u20ac4.99 for a single month with no renewal. Pay with PayPal or card.</p>' +
+            '<div class="premium-upsell-actions">' +
+            '<a class="button button-primary" href="https://dash.disc-tools.de/premium"><i class="fa-solid fa-crown" aria-hidden="true"></i>Get Premium</a>' +
+            '<button type="button" class="button button-outline premium-upsell-dismiss" data-premium-dismiss>Not now</button>' +
+            '</div></div>';
+    }
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-premium-dismiss]') : null;
+        if (!btn) return;
+        var card = btn.closest('.premium-upsell');
+        if (card) card.outerHTML = '<p class="premium-upsell-compact">Premium unlocks this for \u20ac4.99/month (PayPal or card) \u2014 <a href="https://dash.disc-tools.de/premium">see Premium</a>.</p>';
+    });
+
     function renderGate(reason, data) {
         var icon, title, msg, btn, secondary;
 
@@ -35,7 +57,7 @@
         if (reason !== 'error' && (reason === 'login_required' || !data.isLoggedIn)) {
             icon = 'fa-right-to-bracket';
             title = 'Login required';
-            msg = 'Log in with Discord and upgrade to <strong>Premium</strong> to look up username histories.';
+            msg = 'Log in with Discord and upgrade to <strong>Premium</strong> (\u20ac4.99/month, PayPal or card) to look up username histories.';
             btn = '<a href="https://disc-tools.de/api/auth/login?redirect=/tools/username-history/" class="button button-primary"><i class="fa-brands fa-discord"></i> Login with Discord</a>';
             secondary = '<a href="https://dash.disc-tools.de/premium" rel="noopener">Learn about Premium &rarr;</a>';
         } else if (reason === 'optout' || data.optedOut) {
@@ -45,11 +67,11 @@
             btn = '<a href="https://dash.disc-tools.de/profile/settings" class="button button-primary" rel="noopener"><i class="fa-solid fa-gear"></i> Go to Settings</a>';
             secondary = '';
         } else if (reason === 'premium_required') {
-            icon = 'fa-crown';
-            title = 'Premium feature';
-            msg = 'Username History is exclusive to <strong>Premium</strong> members. Upgrade to unlock lookups of recorded username changes.';
-            btn = '<a href="https://dash.disc-tools.de/premium" class="button button-primary" rel="noopener"><i class="fa-solid fa-crown"></i> Get Premium</a>';
-            secondary = '<a href="https://disc-tools.de/api/auth/login?redirect=/tools/username-history/">Already have Premium? Login &rarr;</a>';
+            gateEl.innerHTML = premiumUpsellHTML(
+                'Username History is a Premium feature',
+                'Look up recorded username and discriminator changes for any Discord user. Premium unlocks it right away.'
+            ) + '<span class="uh-gate-secondary"><a href="https://disc-tools.de/api/auth/login?redirect=/tools/username-history/">Already have Premium? Login &rarr;</a></span>';
+            return;
         } else {
             icon = 'fa-circle-exclamation';
             title = 'Access denied';
@@ -187,7 +209,7 @@
         resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    function search(id) {
+    function search(id, attempt) {
         if (!/^\d{17,20}$/.test(id)) {
             resultEl.innerHTML = '<div class="lookup-error"><i class="fa-solid fa-circle-exclamation"></i><p>That doesn\'t look like a valid Discord user ID. IDs are 17-20 digits long.</p></div>';
             return;
@@ -198,8 +220,14 @@
 
         submitBtn.disabled = true;
         fetch('/api/username-history/' + encodeURIComponent(id), { cache: 'no-store' })
-            .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })
+            .then(function (r) { var ct = r.headers.get('content-type') || ''; if (ct.indexOf('application/json') === -1) return { ok: false, status: r.status, body: { error: r.status === 429 ? 'Too many requests' : 'Unexpected server response' } }; return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; }); })
             .then(function (res) {
+            if (res.status === 429 && !attempt) {
+                resultEl.innerHTML = '<div class="lookup-loading"><i class="fa-solid fa-spinner fa-spin fa-2x"></i><br>Rate limited, retrying in a few seconds...</div>';
+                setTimeout(function () { search(id, 1); }, 2600);
+                throw '__retry__';
+            }
+            if (res.status === 429) throw 'Too many requests \u2014 wait a few seconds and try again.';
             if (!res.ok || !res.body || res.body.error) {
                 if (res.body && res.body.reason === 'premium_required') {
                     renderGate('premium_required', { isLoggedIn: true });
@@ -221,7 +249,7 @@
             renderHistory(res.body, id);
         })
             .catch(function (err) {
-                resultEl.innerHTML = '<div class="lookup-error"><i class="fa-solid fa-circle-exclamation"></i><p>' + esc(err || 'Failed to fetch history.') + '</p></div>';
+                if (err !== '__retry__') resultEl.innerHTML = '<div class="lookup-error"><i class="fa-solid fa-circle-exclamation"></i><p>' + esc(err || 'Failed to fetch history.') + '</p></div>';
             }).finally(function () { submitBtn.disabled = false; });
     }
 
@@ -237,7 +265,7 @@
         el.addEventListener('click', function () {
             if (!isUnlocked || submitBtn.disabled) return;
             input.value = el.getAttribute('data-id');
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         });
     });
 

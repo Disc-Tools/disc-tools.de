@@ -165,7 +165,7 @@
         if (hint) {
             input.value = hint.getAttribute('data-id');
             input.dispatchEvent(new Event('input'));
-            form.dispatchEvent(new Event('submit'));
+            form.requestSubmit();
         }
     });
 })();
