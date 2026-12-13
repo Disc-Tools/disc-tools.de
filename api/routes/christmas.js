@@ -8,8 +8,8 @@ const { getClientIp } = require('../utils/clientIp');
 
 // Contest ends 2026-12-26 23:59:59 Europe/Berlin (CET, UTC+1).
 const CONTEST_END_MS = Date.UTC(2026, 11, 26, 22, 59, 59);
-const TOKEN_TTL_MS = 180 * 1000; // 60s game + pause-on-blur headroom
-const GAME_MS = 60 * 1000;
+const TOKEN_TTL_MS = 30 * 60 * 1000; // endless runs + pause-on-blur headroom
+const MAX_DURATION_MS = 30 * 60 * 1000;
 
 let tablesReady = null;
 function ensureTables() {
@@ -100,7 +100,7 @@ router.post('/christmas/start', auth, async (req, res) => {
         // Opportunistic cleanup of stale unused tokens.
         db.query(`DELETE FROM christmas_runs WHERE expires_at < NOW() - INTERVAL '1 day' AND used_at IS NULL`).catch(() => {});
         res.set('Cache-Control', 'no-store');
-        return res.json({ ...state, token, gameMs: GAME_MS });
+        return res.json({ ...state, token, endless: true });
     } catch (err) {
         console.error('[CHRISTMAS] start failed:', err.message);
         return res.status(500).json({ error: 'Could not start a ranked run.' });
@@ -113,24 +113,30 @@ function validateRun(body, elapsedMs) {
     for (const v of [score, catches, golden, livesLost, durationMs]) {
         if (!Number.isInteger(v) || v < 0) return 'invalid_payload';
     }
-    if (durationMs > GAME_MS + 1500) return 'duration_too_long';
+    if (durationMs > MAX_DURATION_MS) return 'duration_too_long';
     if (durationMs < 3000) return 'duration_too_short';
     // Server clock must cover the claimed play time (pause-on-blur can only
     // make server elapsed longer, never shorter).
     if (elapsedMs < durationMs - 2500) return 'elapsed_too_short';
     if (livesLost > 3) return 'invalid_lives';
-    // A run that didn't lose all lives must have run the full minute.
-    if (livesLost < 3 && durationMs < GAME_MS - 1500) return 'incomplete_run';
+    // Endless mode: a ranked run only ends when all 3 lives are gone.
+    if (livesLost !== 3) return 'incomplete_run';
     if (golden > catches) return 'invalid_golden';
     // Score is fully determined by the catch breakdown.
     if (score !== (catches - golden) * 10 + golden * 50) return 'score_mismatch';
     const seconds = durationMs / 1000;
-    // Spawn rate ramps 1.11/s -> 2.94/s; integral + generous headroom.
-    const maxCatches = Math.floor((1.11 * seconds + 0.0153 * seconds * seconds) * 1.25) + 6;
+    // Spawn interval ramps 900ms -> 220ms (floor at ~73s). Integral of the
+    // spawn rate over the run + generous headroom bounds total catches
+    // (catches can never exceed spawns; gifts are only ~52-62% of spawns).
+    const rampEnd = (900 - 220) / 9.33; // seconds until interval floor
+    const rampSeconds = Math.min(seconds, rampEnd);
+    let spawns = -(1000 / 9.33) * Math.log((900 - 9.33 * rampSeconds) / 900);
+    if (seconds > rampEnd) spawns += (seconds - rampEnd) * (1000 / 220);
+    const maxCatches = Math.floor(spawns * 1.25) + 6;
     if (catches > maxCatches) return 'too_many_catches';
-    // Golden gifts are ~9% of gifts; allow a very lucky run.
+    // Golden gifts are ~9-12% of gifts; allow a very lucky run.
     if (golden > Math.ceil(catches * 0.25) + 2) return 'too_many_golden';
-    if (score > seconds * 32 + 120) return 'score_too_high';
+    if (score > seconds * 48 + 120) return 'score_too_high';
     return null;
 }
 

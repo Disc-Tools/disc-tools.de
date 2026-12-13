@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Disc-Tools Christmas game: catch gifts, dodge coal and snowballs for 60 seconds. Top 3 on the leaderboard win 1 month of Disc-Tools Premium free. Ends 26 December 2026.">
+    <meta name="description" content="Disc-Tools Christmas game: catch gifts, dodge coal and snowballs, survive as long as you can. Top 3 on the leaderboard win 1 month of Disc-Tools Premium free. Ends 26 December 2026.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Disc-Tools">
     <meta property="og:url" content="https://disc-tools.de/christmas/">
@@ -25,8 +25,8 @@
     <script src="/static/js/consent-ui.js?v=20261213-toggle1" defer></script>
     <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
     <link rel="stylesheet" href="/static/css/learn-learn.css?v=20261116-live1">
-    <link rel="stylesheet" href="/static/css/christmas.css?v=20261213-xmas2">
-    <script src="/static/js/christmas-game.js?v=20261213-xmas1" defer></script>
+    <link rel="stylesheet" href="/static/css/christmas.css?v=20261213-xmas4">
+    <script src="/static/js/christmas-game.js?v=20261213-xmas4" defer></script>
     <link rel="canonical" href="https://disc-tools.de/christmas/">
 </head>
 <body class="learn-layout">
@@ -72,7 +72,7 @@
         <main id="main" class="container">
         <section class="learn-heading">
             <h1>Christmas <em>Game</em></h1>
-            <p>Catch the gifts, dodge the coal and snowballs. <strong>60 seconds, 3 lives</strong> — the <strong>top 3</strong> on the leaderboard when the contest ends win <strong>1 month of Disc-Tools Premium free</strong>.</p>
+            <p>Catch the gifts, dodge the coal and snowballs. <strong>No timer, 3 lives — survive as long as you can</strong> — the <strong>top 3</strong> on the leaderboard when the contest ends win <strong>1 month of Disc-Tools Premium free</strong>.</p>
             <p class="xmas-countdown" id="xmas-countdown">Ends 26 Dec 2026, 23:59 (Berlin)</p>
         </section>
 
@@ -80,7 +80,7 @@
             <section class="xmas-game-card" aria-label="Christmas catch game">
                 <div class="xmas-hud">
                     <div class="xmas-stat"><small>Score</small><span id="xmas-score">0</span></div>
-                    <div class="xmas-stat"><small>Time</small><span id="xmas-time">60s</span></div>
+                    <div class="xmas-stat"><small>Survived</small><span id="xmas-time">0:00</span></div>
                     <div class="xmas-stat"><small>Lives</small><span class="xmas-lives" id="xmas-lives">♥♥♥</span></div>
                 </div>
                 <div class="xmas-stage">
@@ -88,7 +88,7 @@
                     <div class="xmas-overlay" id="xmas-overlay">
                         <h2 id="xmas-overlay-title">Ready?</h2>
                         <div class="xmas-big-score" id="xmas-overlay-score" hidden>0</div>
-                        <p id="xmas-overlay-text">Move Santa with your mouse, finger or arrow keys. Gifts +10, golden gifts +50, coal and snowballs cost a life.</p>
+                        <p id="xmas-overlay-text">Move Santa with your mouse, finger or arrow keys. Gifts +10, golden gifts +50, coal and snowballs cost a life. It only gets faster — how long can you survive?</p>
                         <button class="button button-primary" id="xmas-start" type="button">Start game</button>
                         <a class="button button-outline" id="xmas-login" href="/api/auth/login?redirect=/christmas/" hidden>Log in with Discord to enter</a>
                     </div>
@@ -110,7 +110,7 @@
                     <ul>
                         <li><strong>Top 3</strong> when the contest ends get <strong>1 month of Premium free</strong>.</li>
                         <li>Contest ends <strong>26 December 2026, 23:59</strong> (Berlin time). After that the leaderboard is final and winners are announced in our <a href="https://discord.gg/rtRs8rhj5u">Discord server</a>.</li>
-                        <li>Log in with Discord to save scores. Your <strong>best score</strong> counts, retries are unlimited.</li>
+                        <li>Log in with Discord to save scores. Your <strong>best score</strong> counts, retries are unlimited. The run ends when you lose all 3 lives.</li>
                         <li>One prize per person. Already Premium? Your free month gets added on top.</li>
                         <li>Play fair: scores are verified server-side, cheated scores are removed and cheaters are out.</li>
                     </ul>

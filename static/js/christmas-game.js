@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const W = 720, H = 520, GAME_MS = 60000;
+    let W = 720, H = 520; // endless; W/H refit to fullscreen stage aspect
     const canvas = document.getElementById('xmas-canvas');
     const ctx = canvas.getContext('2d');
     const overlay = document.getElementById('xmas-overlay');
@@ -16,11 +16,30 @@
     const boardEl = document.getElementById('xmas-board');
     const meEl = document.getElementById('xmas-me');
     const countdownEl = document.getElementById('xmas-countdown');
+    const gameCard = document.querySelector('.xmas-game-card');
 
     // HiDPI scaling
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    function fitCanvas() {
+        const stage = canvas.parentElement;
+        const immersive = document.fullscreenElement || document.webkitFullscreenElement
+            || gameCard.classList.contains('xmas-immersive');
+        let newW = 720, newH = 520;
+        if (immersive && stage.clientWidth && stage.clientHeight) {
+            const aspect = Math.max(0.45, Math.min(2.1, stage.clientWidth / stage.clientHeight));
+            newW = Math.round(Math.sqrt(720 * 520 * aspect));
+            newH = Math.round(newW / aspect);
+        }
+        if (newW !== W || newH !== H) {
+            const sx = newW / W, sy = newH / H;
+            playerX *= sx; targetX *= sx;
+            for (const item of items) { item.x *= sx; item.y *= sy; }
+            for (const flake of snow) { flake.x *= sx; flake.y *= sy; }
+            W = newW; H = newH;
+        }
+        canvas.width = W * dpr; canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
     let me = null, contestEnded = false, endsAt = null;
     let state = 'idle'; // idle | playing | paused | over
@@ -32,10 +51,13 @@
     for (let i = 0; i < 70; i++) snow.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, s: 12 + Math.random() * 26, drift: Math.random() * Math.PI * 2 });
 
     function setStatus(html) { statusEl.innerHTML = html; }
-    function fmtTime(ms) { return Math.max(0, Math.ceil(ms / 1000)) + 's'; }
+    function fmtTime(ms) {
+        const s = Math.floor(ms / 1000);
+        return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
     function updateHud() {
         scoreEl.textContent = score;
-        timeEl.textContent = fmtTime(GAME_MS - elapsed);
+        timeEl.textContent = fmtTime(elapsed);
         livesEl.textContent = '♥'.repeat(lives) + '♡'.repeat(3 - lives);
     }
 
@@ -91,13 +113,15 @@
     }
     setInterval(updateCountdown, 30000);
 
-    function spawnInterval() { return Math.max(340, 900 - elapsed * 0.00933); }
+    function spawnInterval() { return Math.max(220, 900 - elapsed * 0.00933); }
     function spawn() {
         const roll = Math.random();
-        const type = roll < 0.06 ? 'golden' : roll < 0.68 ? 'gift' : roll < 0.84 ? 'coal' : 'snowball';
+        // Hazard share grows 32% -> 48% over the first 2 minutes, then caps.
+        const giftCut = 0.68 - Math.min(1, elapsed / 120000) * 0.16;
+        const type = roll < 0.06 ? 'golden' : roll < giftCut ? 'gift' : roll < giftCut + 0.16 ? 'coal' : 'snowball';
         items.push({
             type, x: 36 + Math.random() * (W - 72), y: -30,
-            vy: 150 + elapsed / 1000 * 4.2 + Math.random() * 50,
+            vy: 150 + Math.min(elapsed / 1000, 110) * 4.2 + Math.random() * 50,
             rot: (Math.random() - 0.5) * 0.6, vr: (Math.random() - 0.5) * 1.6, r: type === 'golden' ? 20 : 22
         });
     }
@@ -230,7 +254,6 @@
         floaters = floaters.filter(f => f.age < 0.8);
         draw(dt);
         updateHud();
-        if (elapsed >= GAME_MS && state === 'playing') { endGame(); return; }
         if (state === 'playing') raf = requestAnimationFrame(loop);
     }
 
@@ -242,9 +265,9 @@
             try {
                 const res = await fetch('/api/christmas/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok) { setStatus(data.error || 'Could not start a ranked run. Try again in a bit.'); startBtn.disabled = false; return; }
+                if (!res.ok) { exitFullscreen(); setStatus(data.error || 'Could not start a ranked run. Try again in a bit.'); startBtn.disabled = false; return; }
                 token = data.token;
-            } catch { setStatus('Network hiccup — ranked run not started. Try again.'); startBtn.disabled = false; return; }
+            } catch { exitFullscreen(); setStatus('Network hiccup — ranked run not started. Try again.'); startBtn.disabled = false; return; }
             startBtn.disabled = false;
         }
         items = []; floaters = []; score = 0; catches = 0; golden = 0; lives = 3;
@@ -258,12 +281,48 @@
         raf = requestAnimationFrame(loop);
     }
 
+    // Fullscreen on start (must be called inside the click/key gesture).
+    // iOS Safari has no element fullscreen: fall back to an immersive
+    // fixed overlay that locks page scroll while playing.
+    function enterFullscreen() {
+        try {
+            const req = gameCard.requestFullscreen || gameCard.webkitRequestFullscreen;
+            if (req) {
+                const result = req.call(gameCard);
+                if (result && result.catch) result.catch(() => immersiveFallback());
+            } else immersiveFallback();
+        } catch { immersiveFallback(); }
+    }
+    function immersiveFallback() {
+        gameCard.classList.add('xmas-immersive');
+        document.body.classList.add('xmas-lock-scroll');
+        gameCard.scrollIntoView({ block: 'start' });
+        fitCanvas(); draw(0);
+    }
+    function exitFullscreen() {
+        gameCard.classList.remove('xmas-immersive');
+        document.body.classList.remove('xmas-lock-scroll');
+        setTimeout(() => { fitCanvas(); draw(0); }, 60);
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exit) { const r = exit.call(document); if (r && r.catch) r.catch(() => {}); }
+        }
+    }
+    document.addEventListener('fullscreenchange', () => {
+        fitCanvas(); draw(0);
+        // User pressed Esc mid-run: pause so the run isn't lost.
+        if (!document.fullscreenElement && state === 'playing') pauseGame();
+    });
+    document.addEventListener('webkitfullscreenchange', () => { fitCanvas(); draw(0); });
+    window.addEventListener('resize', () => { fitCanvas(); draw(0); });
+
     async function endGame() {
         if (state !== 'playing') return;
         state = 'over';
+        exitFullscreen();
         cancelAnimationFrame(raf);
         draw(0); updateHud();
-        overlayTitle.textContent = lives <= 0 ? 'Out of lives!' : "Time's up!";
+        overlayTitle.textContent = 'Out of lives!';
         overlayScore.hidden = false;
         overlayScore.textContent = score;
         startBtn.textContent = 'Play again';
@@ -279,7 +338,7 @@
         try {
             const res = await fetch('/api/christmas/submit', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token, score, catches, golden, livesLost: 3 - lives, durationMs: Math.round(Math.min(elapsed, GAME_MS)) })
+                body: JSON.stringify({ token, score, catches, golden, livesLost: 3 - lives, durationMs: Math.round(elapsed) })
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.accepted) {
@@ -303,7 +362,7 @@
         cancelAnimationFrame(raf);
         overlayTitle.textContent = 'Paused';
         overlayScore.hidden = true;
-        overlayText.textContent = 'Tab lost focus, so the clock stopped too. Ready when you are.';
+        overlayText.textContent = 'Tab lost focus, so the run paused too. Ready when you are.';
         startBtn.textContent = 'Resume';
         overlay.hidden = false;
     }
@@ -314,7 +373,7 @@
         raf = requestAnimationFrame(loop);
     }
 
-    startBtn.addEventListener('click', () => { if (state === 'paused') resumeGame(); else startGame(); });
+    startBtn.addEventListener('click', () => { enterFullscreen(); if (state === 'paused') resumeGame(); else startGame(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
     window.addEventListener('blur', pauseGame);
 
@@ -327,10 +386,11 @@
     window.addEventListener('keydown', event => {
         keys[event.key] = true;
         if (['ArrowLeft', 'ArrowRight', ' '].includes(event.key) && state === 'playing') event.preventDefault();
-        if (event.key === ' ' && state !== 'playing') { event.preventDefault(); if (state === 'paused') resumeGame(); else startGame(); }
+        if (event.key === ' ' && state !== 'playing') { event.preventDefault(); enterFullscreen(); if (state === 'paused') resumeGame(); else startGame(); }
     });
     window.addEventListener('keyup', event => { keys[event.key] = false; });
 
+    fitCanvas();
     updateHud();
     draw(0);
     loadBoard();
