@@ -25,8 +25,9 @@
     <script src="/static/js/consent-ui.js?v=20261213-toggle1" defer></script>
     <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
     <link rel="stylesheet" href="/static/css/learn-learn.css?v=20261116-live1">
-    <link rel="stylesheet" href="/static/css/christmas.css?v=20261213-xmas6">
-    <script src="/static/js/christmas-game.js?v=20261213-xmas6" defer></script>
+    <link rel="stylesheet" href="/static/css/christmas.css?v=20261213-xmas7">
+    <script src="/static/js/stat-roller.js?v=20261116-live1" defer></script>
+    <script src="/static/js/christmas-game.js?v=20261213-xmas7" defer></script>
     <link rel="canonical" href="https://disc-tools.de/christmas/">
 </head>
 <body class="learn-layout">
@@ -104,6 +105,7 @@
                     <h2 id="xmas-board-title">Leaderboard</h2>
                     <ol class="xmas-board" id="xmas-board"><li>Loading…</li></ol>
                     <p class="xmas-me" id="xmas-me"></p>
+                    <p class="xmas-board-hint">Click a player to see their stats.</p>
                 </section>
                 <section class="xmas-card xmas-prize" aria-labelledby="xmas-prizes-title">
                     <h2 id="xmas-prizes-title">Prizes &amp; rules</h2>
@@ -117,7 +119,30 @@
                 </section>
             </div>
         </div>
-    </main>
+    
+    <div class="xmas-player-backdrop" id="xmas-player-backdrop" hidden>
+        <div class="xmas-player-card" role="dialog" aria-modal="true" aria-labelledby="xmas-player-name">
+            <button class="xmas-player-close" id="xmas-player-close" type="button" aria-label="Close player stats">×</button>
+            <div class="xmas-player-head">
+                <img id="xmas-player-avatar" alt="" referrerpolicy="no-referrer">
+                <div>
+                    <h2 id="xmas-player-name">Player</h2>
+                    <p id="xmas-player-rank"></p>
+                </div>
+            </div>
+            <p class="xmas-player-status" id="xmas-player-status" aria-live="polite"></p>
+            <dl class="xmas-player-stats" id="xmas-player-stats" hidden>
+                <div><dt>Best score</dt><dd data-stat="bestScore">0</dd></div>
+                <div><dt>Runs played</dt><dd data-stat="runs">0</dd></div>
+                <div><dt>Total catches</dt><dd data-stat="totalCatches">0</dd></div>
+                <div><dt>Golden catches</dt><dd data-stat="goldenCatches">0</dd></div>
+                <div><dt>Best survival</dt><dd data-stat="bestSurvival">0:00</dd></div>
+                <div><dt>Average score</dt><dd data-stat="averageScore">0</dd></div>
+                <div class="xmas-player-wide"><dt>Last played</dt><dd data-stat="lastPlayed">—</dd></div>
+            </dl>
+        </div>
+    </div>
+</main>
 
     <footer class="site-footer">
         <div class="container footer-grid">

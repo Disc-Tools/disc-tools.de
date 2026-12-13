@@ -226,6 +226,7 @@ router.get('/christmas/leaderboard', optionalAuth, async (req, res) => {
                FROM christmas_scores WHERE best_score > 0
               ORDER BY best_score DESC, best_at ASC LIMIT 25`);
         const leaderboard = rows.map((row, i) => ({
+            userId: String(row.user_id),
             rank: i + 1,
             username: row.username,
             avatarUrl: avatarUrl(String(row.user_id), row.avatar, row.discriminator),
@@ -253,6 +254,62 @@ router.get('/christmas/leaderboard', optionalAuth, async (req, res) => {
     } catch (err) {
         console.error('[CHRISTMAS] leaderboard failed:', err.message);
         return res.status(500).json({ error: 'Could not load the leaderboard.' });
+    }
+});
+
+// Public player stats for the leaderboard profile card. Identity is the
+// Discord user id, which is already public in the avatar URL. Aggregates
+// accepted runs only; no IP or other private data.
+router.get('/christmas/player/:userId', async (req, res) => {
+    try {
+        await ensureTables();
+        const userId = String(req.params.userId || '');
+        if (!/^\d{17,20}$/.test(userId)) {
+            return res.status(404).json({ error: 'Player not found.' });
+        }
+        const { rows } = await db.query(
+            `SELECT s.username, s.avatar, s.discriminator, s.best_score, s.runs,
+                    s.best_at, s.updated_at,
+                    (SELECT COUNT(*) + 1 FROM christmas_scores s2
+                      WHERE s2.best_score > s.best_score) AS rank,
+                    COALESCE(a.total_catches, 0) AS total_catches,
+                    COALESCE(a.golden_catches, 0) AS golden_catches,
+                    a.best_duration_ms, a.avg_score, a.last_played_at,
+                    COALESCE(a.accepted_runs, 0) AS accepted_runs
+               FROM christmas_scores s
+               LEFT JOIN (
+                    SELECT user_id,
+                           SUM(COALESCE(catches, 0)) AS total_catches,
+                           SUM(COALESCE(golden, 0)) AS golden_catches,
+                           MAX(duration_ms) AS best_duration_ms,
+                           AVG(score) AS avg_score,
+                           MAX(used_at) AS last_played_at,
+                           COUNT(*) AS accepted_runs
+                      FROM christmas_runs
+                     WHERE accepted = TRUE AND user_id = $1
+                     GROUP BY user_id
+               ) a ON a.user_id = s.user_id
+              WHERE s.user_id = $1 AND s.best_score > 0`,
+            [userId]
+        );
+        if (!rows.length) return res.status(404).json({ error: 'Player not found.' });
+        const row = rows[0];
+        res.set('Cache-Control', 'no-store');
+        return res.json({
+            username: row.username,
+            avatarUrl: avatarUrl(userId, row.avatar, row.discriminator),
+            rank: Number(row.rank),
+            bestScore: row.best_score,
+            runs: row.runs,
+            totalCatches: Number(row.total_catches),
+            goldenCatches: Number(row.golden_catches),
+            bestSurvivalMs: row.best_duration_ms != null ? Number(row.best_duration_ms) : null,
+            averageScore: row.avg_score != null ? Math.round(Number(row.avg_score)) : row.best_score,
+            lastPlayedAt: (row.last_played_at || row.updated_at || row.best_at || null)
+        });
+    } catch (err) {
+        console.error('[CHRISTMAS] player stats failed:', err.message);
+        return res.status(500).json({ error: 'Could not load player stats.' });
     }
 });
 

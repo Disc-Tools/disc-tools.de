@@ -78,6 +78,16 @@
             }
             for (const row of data.leaderboard) {
                 const li = document.createElement('li');
+                if (/^\d{17,20}$/.test(row.userId || '')) {
+                    li.className = 'xmas-board-row';
+                    li.tabIndex = 0;
+                    li.setAttribute('role', 'button');
+                    li.setAttribute('aria-label', `View stats for ${row.username}`);
+                    li.addEventListener('click', () => openPlayer(row, li));
+                    li.addEventListener('keydown', e => {
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayer(row, li); }
+                    });
+                }
                 const rank = document.createElement('span'); rank.className = 'xmas-rank'; rank.textContent = row.rank;
                 const img = document.createElement('img'); img.alt = ''; img.referrerPolicy = 'no-referrer';
                 img.src = /^https:\/\/cdn\.discordapp\.com\//.test(row.avatarUrl) ? row.avatarUrl : '/static/assets/img/logo.svg';
@@ -104,6 +114,111 @@
             }
         } catch {
             meEl.textContent = 'Leaderboard could not be loaded.';
+        }
+    }
+
+
+    // --- Player stats card: numbers roll in with the homepage stat-roller
+    // ("gambling") animation from /static/js/stat-roller.js ---
+    const playerBackdrop = document.getElementById('xmas-player-backdrop');
+    const playerClose = document.getElementById('xmas-player-close');
+    const playerName = document.getElementById('xmas-player-name');
+    const playerRank = document.getElementById('xmas-player-rank');
+    const playerAvatar = document.getElementById('xmas-player-avatar');
+    const playerStatus = document.getElementById('xmas-player-status');
+    const playerStats = document.getElementById('xmas-player-stats');
+    let playerReturnFocus = null, playerRequest = 0;
+
+    // Same reel technique as stat-roller.js, for text values like "2:52".
+    function rollText(element, text, duration) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced || typeof element.animate !== 'function' || typeof animateStat !== 'function') {
+            element.textContent = text; return;
+        }
+        const accessible = document.createElement('span');
+        accessible.className = 'stat-readable'; accessible.textContent = text;
+        const reels = document.createElement('span'); reels.setAttribute('aria-hidden', 'true');
+        const animations = [];
+        Array.from(text).forEach((character, index) => {
+            if (!/^[0-9]$/.test(character)) { reels.append(character); return; }
+            const steps = 10 + Number(character);
+            const viewport = document.createElement('span'); viewport.className = 'stat-digit';
+            const strip = document.createElement('span'); strip.className = 'stat-reel';
+            for (let step = 0; step <= steps; step++) {
+                const digit = document.createElement('span');
+                digit.textContent = String(step % 10); strip.append(digit);
+            }
+            viewport.append(strip); reels.append(viewport);
+            animations.push({ strip, steps, delay: index * 65 });
+        });
+        element.replaceChildren(accessible, reels);
+        const finished = animations.map(({ strip, steps, delay }) => strip.animate(
+            [{ transform: 'translateY(0)' }, { transform: `translateY(${-steps * 100 / (steps + 1)}%)` }],
+            { duration, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+        ).finished);
+        Promise.allSettled(finished).then(() => { element.textContent = text; });
+    }
+
+    function rollNumber(element, value, delay) {
+        element.textContent = '0';
+        setTimeout(() => {
+            if (typeof animateStat === 'function') animateStat(element, value, 1100);
+            else element.textContent = String(value);
+        }, delay);
+    }
+
+    function closePlayer() {
+        playerBackdrop.hidden = true;
+        document.body.classList.remove('xmas-lock-scroll');
+        if (playerReturnFocus) playerReturnFocus.focus();
+    }
+    playerClose.addEventListener('click', closePlayer);
+    playerBackdrop.addEventListener('click', e => { if (e.target === playerBackdrop) closePlayer(); });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !playerBackdrop.hidden) closePlayer();
+    });
+
+    async function openPlayer(row, trigger) {
+        const request = ++playerRequest;
+        playerReturnFocus = trigger || document.activeElement;
+        playerName.textContent = row.username;
+        playerRank.textContent = `Rank #${row.rank}`;
+        playerAvatar.src = /^https:\/\/cdn\.discordapp\.com\//.test(row.avatarUrl || '')
+            ? row.avatarUrl.replace('size=64', 'size=128') : '/static/assets/img/logo.svg';
+        playerStatus.textContent = 'Loading stats…';
+        playerStats.hidden = true;
+        playerBackdrop.hidden = false;
+        document.body.classList.add('xmas-lock-scroll');
+        playerClose.focus();
+        try {
+            const res = await fetch(`/api/christmas/player/${row.userId}`, { cache: 'no-store' });
+            if (!res.ok) throw new Error('player');
+            const data = await res.json();
+            if (request !== playerRequest || playerBackdrop.hidden) return;
+            playerName.textContent = data.username;
+            playerRank.textContent = `Rank #${data.rank}`;
+            if (/^https:\/\/cdn\.discordapp\.com\//.test(data.avatarUrl || '')) {
+                playerAvatar.src = data.avatarUrl.replace('size=64', 'size=128');
+            }
+            playerStatus.textContent = '';
+            playerStats.hidden = false;
+            const cell = name => playerStats.querySelector(`[data-stat="${name}"]`);
+            rollNumber(cell('bestScore'), data.bestScore, 0);
+            rollNumber(cell('runs'), data.runs, 130);
+            rollNumber(cell('totalCatches'), data.totalCatches, 260);
+            rollNumber(cell('goldenCatches'), data.goldenCatches, 390);
+            const survival = cell('bestSurvival');
+            survival.textContent = '0:00';
+            setTimeout(() => rollText(survival,
+                data.bestSurvivalMs != null ? fmtTime(data.bestSurvivalMs) : '—', 1100), 520);
+            rollNumber(cell('averageScore'), data.averageScore, 650);
+            const last = cell('lastPlayed');
+            last.textContent = data.lastPlayedAt
+                ? new Date(data.lastPlayedAt).toLocaleDateString('en-GB',
+                    { day: 'numeric', month: 'short', year: 'numeric' })
+                : '—';
+        } catch {
+            if (request === playerRequest) playerStatus.textContent = 'Stats could not be loaded.';
         }
     }
 
