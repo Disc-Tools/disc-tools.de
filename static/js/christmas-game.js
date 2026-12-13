@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    let W = 720, H = 520; // endless; W/H refit to fullscreen stage aspect
+    const W = 720, H = 520; // fixed logical playfield for everyone (fair catch zone)
     const canvas = document.getElementById('xmas-canvas');
     const ctx = canvas.getContext('2d');
     const overlay = document.getElementById('xmas-overlay');
@@ -20,23 +20,26 @@
 
     // HiDPI scaling
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Same 720x520 logical field on every screen: the canvas is letterboxed
+    // inside the stage instead of stretching, so portrait/fullscreen shape
+    // gives no advantage.
     function fitCanvas() {
         const stage = canvas.parentElement;
         const immersive = document.fullscreenElement || document.webkitFullscreenElement
             || gameCard.classList.contains('xmas-immersive');
-        let newW = 720, newH = 520;
-        if (immersive && stage.clientWidth && stage.clientHeight) {
-            const aspect = Math.max(0.45, Math.min(2.1, stage.clientWidth / stage.clientHeight));
-            newW = Math.round(Math.sqrt(720 * 520 * aspect));
-            newH = Math.round(newW / aspect);
+        let cssW = stage.clientWidth || W;
+        let cssH = cssW * H / W;
+        if (immersive && gameCard.clientHeight) {
+            const hud = gameCard.querySelector('.xmas-hud');
+            const availH = gameCard.clientHeight - (hud ? hud.offsetHeight : 0)
+                - statusEl.offsetHeight - 76;
+            if (availH > 120 && cssH > availH) {
+                cssH = availH;
+                cssW = cssH * W / H;
+            }
         }
-        if (newW !== W || newH !== H) {
-            const sx = newW / W, sy = newH / H;
-            playerX *= sx; targetX *= sx;
-            for (const item of items) { item.x *= sx; item.y *= sy; }
-            for (const flake of snow) { flake.x *= sx; flake.y *= sy; }
-            W = newW; H = newH;
-        }
+        canvas.style.width = Math.floor(cssW) + 'px';
+        canvas.style.height = Math.floor(cssH) + 'px';
         canvas.width = W * dpr; canvas.height = H * dpr;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -113,15 +116,26 @@
     }
     setInterval(updateCountdown, 30000);
 
-    function spawnInterval() { return Math.max(220, 900 - elapsed * 0.00933); }
+    // Difficulty keeps ramping past 2 minutes (2026-12-13 rebalance):
+    // spawn interval 900ms -> 220ms by ~73s -> 140ms floor by ~150s,
+    // hazard share 32% -> 48% by 120s -> 60% by 180s, fall speed keeps
+    // rising past 110s to a ~900 cap. First ~70s unchanged.
+    function spawnInterval() {
+        const t = elapsed / 1000;
+        if (t < 72.9) return 900 - 9.33 * t;
+        return Math.max(140, 220 - (t - 72.9) * 1.04);
+    }
     function spawn() {
+        const t = elapsed / 1000;
         const roll = Math.random();
-        // Hazard share grows 32% -> 48% over the first 2 minutes, then caps.
-        const giftCut = 0.68 - Math.min(1, elapsed / 120000) * 0.16;
-        const type = roll < 0.06 ? 'golden' : roll < giftCut ? 'gift' : roll < giftCut + 0.16 ? 'coal' : 'snowball';
+        const giftCut = t <= 120
+            ? 0.68 - 0.16 * t / 120
+            : Math.max(0.40, 0.52 - 0.12 * (t - 120) / 60);
+        // Golden = 9% of gifts at every difficulty (~6% of spawns early).
+        const type = roll < giftCut * 0.09 ? 'golden' : roll < giftCut ? 'gift' : roll < giftCut + 0.16 ? 'coal' : 'snowball';
         items.push({
             type, x: 36 + Math.random() * (W - 72), y: -30,
-            vy: 150 + Math.min(elapsed / 1000, 110) * 4.2 + Math.random() * 50,
+            vy: 150 + Math.min(t, 110) * 4.2 + (t > 110 ? Math.min(288, (t - 110) * 3.2) : 0) + Math.random() * 50,
             rot: (Math.random() - 0.5) * 0.6, vr: (Math.random() - 0.5) * 1.6, r: type === 'golden' ? 20 : 22
         });
     }

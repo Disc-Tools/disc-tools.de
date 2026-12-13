@@ -5,9 +5,9 @@
 .xmas-hud .xmas-stat{background:#2b2d31;border-radius:10px;padding:8px 14px;font-weight:700;min-width:96px;text-align:center}
 .xmas-hud .xmas-stat small{display:block;font-weight:600;color:#b5bac1;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
 .xmas-lives{color:#ed4245;letter-spacing:2px}
-.xmas-stage{position:relative;border-radius:12px;overflow:hidden;background:#17181c;border:1px solid #2b2d31}
-.xmas-stage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:pointer}
-.xmas-overlay{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(23,24,28,.82)}
+.xmas-stage{position:relative;border-radius:12px;overflow:hidden;background:#17181c;border:1px solid #2b2d31;display:flex;align-items:center;justify-content:center}
+.xmas-stage canvas{display:block;width:100%;height:auto;aspect-ratio:720/520;touch-action:none;cursor:pointer}
+.xmas-overlay{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(23,24,28,.82);overflow-y:auto}
 .xmas-overlay[hidden]{display:none}
 .xmas-overlay h2{margin:0;font-size:28px}
 .xmas-overlay p{margin:0;color:#dbdee1;max-width:420px}
@@ -41,8 +41,6 @@
 .xmas-game-card{padding:12px}
 .xmas-hud{gap:8px}
 .xmas-hud .xmas-stat{flex:1;min-width:0;padding:7px 6px}
-.xmas-stage{min-height:330px}
-.xmas-stage canvas{height:330px}
 .xmas-overlay{gap:9px;padding:16px}
 .xmas-overlay h2{font-size:23px}
 .xmas-overlay p{font-size:14px}
@@ -50,10 +48,10 @@
 }
 
 /* Fullscreen + immersive fallback (iOS) */
-.xmas-game-card:fullscreen,.xmas-game-card:-webkit-full-screen{background:#17181c;border:none;border-radius:0;padding:16px;display:flex;flex-direction:column;overflow:auto}
-.xmas-game-card:fullscreen .xmas-stage,.xmas-game-card:-webkit-full-screen .xmas-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
-.xmas-game-card:fullscreen .xmas-stage canvas,.xmas-game-card:-webkit-full-screen .xmas-stage canvas{width:100%;height:100%}
-.xmas-game-card.xmas-immersive{position:fixed;inset:0;z-index:9999;border:none;border-radius:0;padding:12px;display:flex;flex-direction:column;overflow:auto;background:#17181c}
-.xmas-game-card.xmas-immersive .xmas-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
-.xmas-game-card.xmas-immersive .xmas-stage canvas{width:100%;height:100%}
+.xmas-game-card:fullscreen,.xmas-game-card:-webkit-full-screen{background:#17181c;border:none;border-radius:0;padding:16px;display:flex;flex-direction:column;justify-content:center;overflow:auto}
+.xmas-game-card:fullscreen .xmas-stage,.xmas-game-card:-webkit-full-screen .xmas-stage{flex:none}
+.xmas-game-card:fullscreen .xmas-legend,.xmas-game-card:-webkit-full-screen .xmas-legend{display:none}
+.xmas-game-card.xmas-immersive{position:fixed;inset:0;z-index:9999;border:none;border-radius:0;padding:12px;display:flex;flex-direction:column;justify-content:center;overflow:auto;background:#17181c}
+.xmas-game-card.xmas-immersive .xmas-stage{flex:none}
+.xmas-game-card.xmas-immersive .xmas-legend{display:none}
 body.xmas-lock-scroll{overflow:hidden}

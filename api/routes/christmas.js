@@ -37,6 +37,10 @@ function ensureTables() {
                     score INTEGER,
                     accepted BOOLEAN
                 )`);
+            await db.query(`ALTER TABLE christmas_runs ADD COLUMN IF NOT EXISTS catches INTEGER`);
+            await db.query(`ALTER TABLE christmas_runs ADD COLUMN IF NOT EXISTS golden INTEGER`);
+            await db.query(`ALTER TABLE christmas_runs ADD COLUMN IF NOT EXISTS duration_ms INTEGER`);
+            await db.query(`ALTER TABLE christmas_runs ADD COLUMN IF NOT EXISTS lives_lost INTEGER`);
             await db.query(`CREATE INDEX IF NOT EXISTS christmas_runs_user_started_idx
                             ON christmas_runs (user_id, started_at DESC)`);
             await db.query(`CREATE INDEX IF NOT EXISTS christmas_scores_best_idx
@@ -125,18 +129,26 @@ function validateRun(body, elapsedMs) {
     // Score is fully determined by the catch breakdown.
     if (score !== (catches - golden) * 10 + golden * 50) return 'score_mismatch';
     const seconds = durationMs / 1000;
-    // Spawn interval ramps 900ms -> 220ms (floor at ~73s). Integral of the
-    // spawn rate over the run + generous headroom bounds total catches
-    // (catches can never exceed spawns; gifts are only ~52-62% of spawns).
-    const rampEnd = (900 - 220) / 9.33; // seconds until interval floor
-    const rampSeconds = Math.min(seconds, rampEnd);
-    let spawns = -(1000 / 9.33) * Math.log((900 - 9.33 * rampSeconds) / 900);
-    if (seconds > rampEnd) spawns += (seconds - rampEnd) * (1000 / 220);
-    const maxCatches = Math.floor(spawns * 1.25) + 6;
-    if (catches > maxCatches) return 'too_many_catches';
-    // Golden gifts are ~9-12% of gifts; allow a very lucky run.
-    if (golden > Math.ceil(catches * 0.25) + 2) return 'too_many_golden';
-    if (score > seconds * 48 + 120) return 'score_too_high';
+    // Ramp-aware integral of the client difficulty curve (2026-12-13
+    // rebalance): spawn interval 900ms -> 220ms by ~73s -> 140ms floor by
+    // ~150s; gift share 68% -> 52% by 120s -> 40% by 180s; golden = 9% of
+    // gifts (avg gift value 13.6). Numeric integration, 0.5s steps.
+    let spawns = 0, maxScore = 0;
+    for (let t = 0; t < seconds; t += 0.5) {
+        const dt = Math.min(0.5, seconds - t);
+        const interval = t < 72.9 ? 900 - 9.33 * t : Math.max(140, 220 - (t - 72.9) * 1.04);
+        const giftCut = t <= 120 ? 0.68 - 0.16 * t / 120
+            : Math.max(0.40, 0.52 - 0.12 * (t - 120) / 60);
+        const rate = 1000 / interval;
+        spawns += rate * dt;
+        maxScore += rate * giftCut * 13.6 * dt;
+    }
+    // Catches are gifts only (<=68% of spawns, falling to 40%).
+    if (catches > Math.floor(spawns * 0.75) + 6) return 'too_many_catches';
+    // Golden gifts are 9% of gifts; allow a lucky run.
+    if (golden > Math.ceil(catches * 0.12) + 3) return 'too_many_golden';
+    if (score > seconds * 36 + 120) return 'score_too_high';
+    if (score > maxScore * 1.3 + 150) return 'score_too_high';
     return null;
 }
 
@@ -162,8 +174,12 @@ router.post('/christmas/submit', auth, async (req, res) => {
         const problem = validateRun(req.body || {}, elapsedMs);
         if (problem) {
             console.warn(`[CHRISTMAS] Rejected score user=${userId} reason=${problem} score=${req.body?.score}`);
-            await db.query(`UPDATE christmas_runs SET accepted = FALSE, score = $2 WHERE token_hash = $1`,
-                [hash(token), Number.isInteger(req.body?.score) ? req.body.score : null]).catch(() => {});
+            const intOrNull = v => Number.isInteger(v) ? v : null;
+            await db.query(`UPDATE christmas_runs SET accepted = FALSE, score = $2, catches = $3,
+                              golden = $4, duration_ms = $5, lives_lost = $6 WHERE token_hash = $1`,
+                [hash(token), intOrNull(req.body?.score), intOrNull(req.body?.catches),
+                 intOrNull(req.body?.golden), intOrNull(req.body?.durationMs),
+                 intOrNull(req.body?.livesLost)]).catch(() => {});
             return res.status(422).json({ error: 'That score could not be verified.', code: 'unverified_score' });
         }
 
@@ -183,7 +199,9 @@ router.post('/christmas/submit', auth, async (req, res) => {
              RETURNING best_score, runs`,
             [userId, username, req.user.avatar || null, req.user.discriminator || null, score]
         );
-        await db.query(`UPDATE christmas_runs SET accepted = TRUE, score = $2 WHERE token_hash = $1`, [hash(token), score]).catch(() => {});
+        await db.query(`UPDATE christmas_runs SET accepted = TRUE, score = $2, catches = $3,
+                          golden = $4, duration_ms = $5, lives_lost = $6 WHERE token_hash = $1`,
+            [hash(token), score, req.body.catches, req.body.golden, req.body.durationMs, req.body.livesLost]).catch(() => {});
 
         const { rows: rankRows } = await db.query(
             `SELECT COUNT(*) + 1 AS rank FROM christmas_scores WHERE best_score > $1`, [saved[0].best_score]);
