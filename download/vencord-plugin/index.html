@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Download the Disc-Tools Vencord plugin: right-click any Discord user for username history, account checker and user lookup. Install instructions for Windows, macOS and Linux.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Disc-Tools">
+    <meta property="og:url" content="https://disc-tools.de/download/vencord-plugin/">
+    <meta property="og:title" content="Vencord Plugin Download | Disc-Tools">
+    <meta property="og:description" content="Download the Disc-Tools Vencord plugin: right-click any Discord user for username history, account checker and user lookup. Install instructions for Windows, macOS and Linux.">
+    <meta property="og:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Vencord Plugin Download | Disc-Tools">
+    <meta name="twitter:description" content="Download the Disc-Tools Vencord plugin: right-click any Discord user for username history, account checker and user lookup. Install instructions for Windows, macOS and Linux.">
+    <meta name="twitter:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <title>Vencord Plugin Download | Disc-Tools</title>
+    <link rel="icon" type="image/svg+xml" href="/static/assets/img/logo.svg?v=20261116-live1">
+    <link rel="stylesheet" href="/static/fa-icons/fa.min.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/site.css?v=20261213-cookie2">
+    <script src="/static/js/auth-status.js?v=20261116-live1" defer></script>
+    <script src="/static/js/header.js?v=20261116-live1" defer></script>
+    <script src="/static/js/consent-ui.js?v=20261213-toggle1" defer></script>
+    <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/learn-learn.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/download-vencord.css?v=20261213-vencord1">
+    <script src="/static/js/download-vencord.js?v=20261213-vencord1" defer></script>
+    <link rel="canonical" href="https://disc-tools.de/download/vencord-plugin/">
+</head>
+<body class="learn-layout">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="header-background" aria-hidden="true"></div>
+        <nav class="nav" aria-label="Main navigation">
+            <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="32" height="32" alt="">Disc-Tools</a>
+            <div class="nav-links">
+                <a href="/tools/">Tools</a>
+                <a href="/learn/">Learn</a>
+                <a href="/team/">Team</a>
+                <a href="/partners/">Partners</a>
+                <a href="https://dash.disc-tools.de/premium">Premium</a>
+            </div>
+            <div class="account-control">
+                <details class="announcement-notifications" id="announcement-notifications">
+                    <summary aria-label="Announcement notifications">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                        </svg>
+                    </summary>
+                    <div class="announcement-notification-panel">
+                        <ul id="announcement-notification-list" aria-live="polite"><li>Loading announcements…</li></ul>
+                        <button type="button" id="announcement-mark-all" aria-disabled="true">Mark all as read</button>
+                    </div>
+                </details>
+                <a id="account-link" class="button button-outline login" href="https://disc-tools.de/api/auth/login?redirect=/success/login/">Log in</a>
+                <details id="account-menu" class="account-menu" hidden>
+                    <summary id="account-trigger" class="button account-profile"></summary>
+                    <div class="account-dropdown">
+                        <a href="/profile/">Profile</a>
+                        <a href="https://developers.disc-tools.de/">Developers</a>
+                        <a href="https://dash.disc-tools.de/">Dashboard</a>
+                        <a href="https://hosting.disc-tools.de/">Hosting</a>
+                        <a href="https://disc-tools.de/api/auth/logout">Logout</a>
+                    </div>
+                </details>
+            </div>
+        </nav>
+    </header>
+
+    <main id="main" class="container">
+        <section class="learn-heading" aria-labelledby="dl-title">
+            <h1 id="dl-title">Disc-Tools <em>Vencord Plugin</em></h1>
+            <p>Right-click any user in Discord and open <strong>Disc-Tools</strong> to see their <strong>username history</strong>, <strong>account checker</strong> score and <strong>user lookup</strong> details — without leaving Discord. Safety flags and compromised-account warnings show at the top of every view.</p>
+            <p>The plugin runs on your PC inside your Discord client and only talks to disc-tools.de with your own API key. Nobody else can see that you're using it.</p>
+            <div class="dl-actions">
+                <a class="button button-primary" href="/static/downloads/disc-tools-vencord-plugin.zip" download>Download plugin (.zip)</a>
+                <a class="button button-outline" href="https://developers.disc-tools.de/">Get an API key</a>
+            </div>
+            <p class="dl-meta">Free download · Discord desktop or Vesktop · Premium required for the API key · by Kebab</p>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-requirements">
+            <h2 id="dl-requirements">Before you start</h2>
+            <div class="dl-grid">
+                <div class="dl-card">
+                    <h3>Discord desktop or Vesktop</h3>
+                    <p>Custom Vencord plugins only work in a Vencord build from source. The browser and mobile versions are not supported, and the normal Vencord installer build can't load custom plugins.</p>
+                </div>
+                <div class="dl-card">
+                    <h3>Git, Node.js &amp; pnpm</h3>
+                    <p>You need Git, a current Node.js LTS and pnpm to build Vencord. The steps below install them per system. Every command is a single line — just copy, paste, Enter.</p>
+                </div>
+                <div class="dl-card">
+                    <h3>Premium + API key</h3>
+                    <p>Create a key at <a href="https://developers.disc-tools.de/">developers.disc-tools.de</a>. Premium is required to create one, the key is shown only once, and you should leave the IP allowlist empty. Username history is Premium-only; user lookup includes 3 free lookups, unlimited with Premium.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-install">
+            <h2 id="dl-install">Install</h2>
+            <p>Pick your system. Download the zip above first, then follow the steps in a terminal (PowerShell on Windows).</p>
+            <div class="dl-tabs" role="tablist" aria-label="Operating system">
+                <button class="dl-tab" type="button" role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" data-os="windows">Windows</button>
+                <button class="dl-tab" type="button" role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="false" data-os="macos">macOS</button>
+                <button class="dl-tab" type="button" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="true" data-os="linux">Linux</button>
+            </div>
+
+            <div class="dl-panel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" data-os="windows" hidden>
+                <ol class="dl-steps">
+                    <li>
+                        <p><strong>Install Node.js and Git</strong> (skip if you already have them), then close and reopen PowerShell:</p>
+                        <div class="dl-code"><pre><code>winget install -e --id OpenJS.NodeJS.LTS; winget install -e --id Git.Git</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Install pnpm:</strong></p>
+                        <div class="dl-code"><pre><code>npm install -g pnpm@latest</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Clone Vencord</strong> (in the folder where you want to keep it, e.g. your home folder):</p>
+                        <div class="dl-code"><pre><code>git clone https://github.com/Vendicated/Vencord</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Unzip the plugin and copy it in.</strong> This assumes the zip is in your Downloads folder and you cloned Vencord in the current folder:</p>
+                        <div class="dl-code"><pre><code>Expand-Archive -Force "$env:USERPROFILE\Downloads\disc-tools-vencord-plugin.zip" "$env:USERPROFILE\Downloads\disc-tools-vencord-plugin"; New-Item -ItemType Directory -Force Vencord\src\userplugins | Out-Null; Copy-Item -Recurse -Force "$env:USERPROFILE\Downloads\disc-tools-vencord-plugin\discTools" Vencord\src\userplugins\</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>You should now have <code>Vencord\src\userplugins\discTools\index.tsx</code>.</p>
+                    </li>
+                    <li>
+                        <p><strong>Build and inject</strong> into your Discord install:</p>
+                        <div class="dl-code"><pre><code>cd Vencord; pnpm install --frozen-lockfile; pnpm build; pnpm inject</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p><code>pnpm inject</code> opens the Vencord installer — patch your Discord install there. Vesktop users skip inject, see below.</p>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="dl-panel" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos" data-os="macos" hidden>
+                <ol class="dl-steps">
+                    <li>
+                        <p><strong>Install Node.js and Git.</strong> With <a href="https://brew.sh/">Homebrew</a>:</p>
+                        <div class="dl-code"><pre><code>brew install node git</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>No Homebrew? Install Node.js LTS from <a href="https://nodejs.org/en/download/">nodejs.org</a> and Git from <a href="https://git-scm.com/downloads">git-scm.com</a> instead.</p>
+                    </li>
+                    <li>
+                        <p><strong>Install pnpm:</strong></p>
+                        <div class="dl-code"><pre><code>npm install -g pnpm@latest</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>Permission error (<code>EACCES</code>)? Install it for your user only:</p>
+                        <div class="dl-code"><pre><code>npm install -g --prefix ~/.local pnpm &amp;&amp; export PATH="$HOME/.local/bin:$PATH" &amp;&amp; pnpm --version</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Clone Vencord</strong> (in the folder where you want to keep it, e.g. your home folder):</p>
+                        <div class="dl-code"><pre><code>git clone https://github.com/Vendicated/Vencord</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Unzip the plugin and copy it in.</strong> This assumes the zip is in your Downloads folder and you cloned Vencord in the current folder:</p>
+                        <div class="dl-code"><pre><code>unzip -o ~/Downloads/disc-tools-vencord-plugin.zip -d ~/Downloads/disc-tools-vencord-plugin &amp;&amp; mkdir -p Vencord/src/userplugins &amp;&amp; cp -r ~/Downloads/disc-tools-vencord-plugin/discTools Vencord/src/userplugins/</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>You should now have <code>Vencord/src/userplugins/discTools/index.tsx</code>.</p>
+                    </li>
+                    <li>
+                        <p><strong>Build and inject</strong> into your Discord install:</p>
+                        <div class="dl-code"><pre><code>cd Vencord &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm build &amp;&amp; pnpm inject</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p><code>pnpm inject</code> opens the Vencord installer — patch your Discord install there. Vesktop users skip inject, see below.</p>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="dl-panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" data-os="linux">
+                <ol class="dl-steps">
+                    <li>
+                        <p><strong>Install Git and a current Node.js LTS</strong> — from <a href="https://nodejs.org/en/download/">nodejs.org</a>, your distro's packages, or a version manager like nvm. Check both work:</p>
+                        <div class="dl-code"><pre><code>git --version &amp;&amp; node --version</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Install pnpm for your user</strong> (avoids permission errors when Node lives in <code>/opt</code> or another system folder):</p>
+                        <div class="dl-code"><pre><code>npm install -g --prefix ~/.local pnpm &amp;&amp; export PATH="$HOME/.local/bin:$PATH" &amp;&amp; pnpm --version</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>The <code>export</code> only lasts for this terminal — keep using the same terminal for the next steps, or call <code>~/.local/bin/pnpm</code> directly.</p>
+                    </li>
+                    <li>
+                        <p><strong>Clone Vencord</strong> (in the folder where you want to keep it, e.g. your home folder):</p>
+                        <div class="dl-code"><pre><code>git clone https://github.com/Vendicated/Vencord</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Unzip the plugin and copy it in.</strong> This assumes the zip is in your Downloads folder and you cloned Vencord in the current folder:</p>
+                        <div class="dl-code"><pre><code>unzip -o ~/Downloads/disc-tools-vencord-plugin.zip -d ~/Downloads/disc-tools-vencord-plugin &amp;&amp; mkdir -p Vencord/src/userplugins &amp;&amp; cp -r ~/Downloads/disc-tools-vencord-plugin/discTools Vencord/src/userplugins/</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>You should now have <code>Vencord/src/userplugins/discTools/index.tsx</code>.</p>
+                    </li>
+                    <li>
+                        <p><strong>Build and inject</strong> into your Discord install:</p>
+                        <div class="dl-code"><pre><code>cd Vencord &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm build &amp;&amp; pnpm inject</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p><code>pnpm inject</code> opens the Vencord installer — patch your Discord install there. Vesktop users skip inject, see below.</p>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="dl-note">
+                <p><strong>Using Vesktop?</strong> Don't run <code>pnpm inject</code>. After <code>pnpm build</code>, open Vesktop Settings, scroll to <strong>Open Developer Settings</strong>, and under <strong>Vencord Location</strong> press <strong>Change</strong> and select the <code>dist</code> folder inside your Vencord folder. Then fully close and restart Vesktop. On Linux Flatpak, grant Vesktop access to that folder first, e.g. <code>flatpak override dev.vencord.Vesktop --filesystem="$HOME/Vencord"</code> (adjust the path to your clone).</p>
+            </div>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-finish">
+            <h2 id="dl-finish">Enable it &amp; add your key</h2>
+            <ol class="dl-steps">
+                <li>Fully restart Discord (or Vesktop).</li>
+                <li>Open <strong>Settings → Vencord → Plugins</strong> and enable <strong>DiscTools</strong>.</li>
+                <li>Open the plugin's settings and paste your <code>dt_…</code> API key. Leave the base URL as <code>https://disc-tools.de</code>.</li>
+                <li>Right-click any user → <strong>Disc-Tools</strong> → Username History, Account Checker or User Lookup.</li>
+            </ol>
+            <p>No key yet? Create one at <a href="https://developers.disc-tools.de/">developers.disc-tools.de</a> — Premium required, shown once, IP allowlist left empty. No Premium yet? <a href="https://dash.disc-tools.de/premium">Get Premium</a> (€4.99, PayPal or card).</p>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-troubleshooting">
+            <h2 id="dl-troubleshooting">Troubleshooting</h2>
+            <div class="dl-faq">
+                <details>
+                    <summary>pnpm install fails with EACCES / permission denied</summary>
+                    <p>Your Node.js folder isn't writable by your user. Don't use sudo — install pnpm for your user instead: <code>npm install -g --prefix ~/.local pnpm &amp;&amp; export PATH="$HOME/.local/bin:$PATH"</code> (macOS/Linux), then continue in the same terminal.</p>
+                </details>
+                <details>
+                    <summary>The plugin doesn't show up in the plugins tab</summary>
+                    <p>Check the folder level: it must be <code>Vencord/src/userplugins/discTools/index.tsx</code> — not <code>src/plugins</code>, and not nested one folder deeper. Then rebuild with <code>pnpm build</code> in the Vencord folder and fully restart Discord. Vesktop Flatpak users: make sure the Vencord Location path isn't a temporary <code>/run/1000/…</code> path (see the Vesktop note above).</p>
+                </details>
+                <details>
+                    <summary>“Invalid API key” (401)</summary>
+                    <p>The key in the plugin settings is wrong, revoked, or has an IP allowlist that doesn't include your current IP. Create a fresh key at <a href="https://developers.disc-tools.de/">developers.disc-tools.de</a>, leave the IP allowlist empty, and paste the full <code>dt_…</code> key.</p>
+                </details>
+                <details>
+                    <summary>“Premium required” (403)</summary>
+                    <p>Username history is Premium-only, and user lookup stops after the free lookups. The API key belongs to your Disc-Tools account, so Premium has to be active on that same account. <a href="https://dash.disc-tools.de/premium">Get Premium</a> if you don't have it yet.</p>
+                </details>
+                <details>
+                    <summary>It doesn't work in the browser or on mobile</summary>
+                    <p>That's expected — the plugin needs the Discord desktop app or Vesktop so it can make its API requests. Use the tools on <a href="/tools/">disc-tools.de</a> in the browser instead.</p>
+                </details>
+                <details>
+                    <summary>Build errors or “Cannot find package …”</summary>
+                    <p>Run <code>pnpm install --frozen-lockfile</code> again inside the Vencord folder (don't use npm or yarn for Vencord's dependencies), then <code>pnpm build</code>. Still stuck? Email <a href="mailto:support@disc-tools.de">support@disc-tools.de</a> or ask in our <a href="https://discord.gg/rtRs8rhj5u">Discord server</a> with the error message.</p>
+                </details>
+            </div>
+            <p>Client mods like Vencord are use at your own risk. Disc-Tools is not affiliated with Discord Inc. or Vencord.</p>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="28" height="28" alt="">Disc-Tools</a>
+                <nav class="footer-social-nav" aria-label="Social media">
+                    <ul class="footer-socials">
+                        <li><a href="https://discord.gg/rtRs8rhj5u" aria-label="Discord" title="Discord"><i class="fa-brands fa-discord" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.twitch.tv/disc_tools" aria-label="Twitch" title="Twitch"><i class="fa-brands fa-twitch" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.youtube.com/@disc-tools" aria-label="YouTube" title="YouTube"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a></li>
+                        <li><a href="https://github.com/Disc-Tools/disc-tools.de" aria-label="GitHub" title="GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.instagram.com/disc.tools" aria-label="Instagram" title="Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a></li>
+                        <li><a href="https://www.tiktok.com/@disc.tools" aria-label="TikTok" title="TikTok"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a></li>
+                        <li><a href="https://x.com/disc_tools" aria-label="X" title="X"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></a></li>
+                    </ul>
+                </nav>
+                <p>Not affiliated with Discord Inc.</p><p><a href="https://www.trustpilot.com/review/disc-tools.de" target="_blank" rel="noopener">Enjoying Disc-Tools? Leave a quick Trustpilot review ⭐</a></p>
+            </div>
+            <nav class="footer-column" aria-labelledby="footer-explore">
+                <h2 id="footer-explore">Explore</h2>
+                <a href="/tools/">Tool directory</a>
+                <a href="/learn/">Discord guides</a>
+                <a href="/about/">About Disc-Tools</a>
+                <a href="https://dash.disc-tools.de/">Dashboard</a>
+                <a href="https://status.disc-tools.de/#cat-main-site">Service status</a>
+            </nav>
+            <nav class="footer-column" aria-labelledby="footer-legal">
+                <h2 id="footer-legal"><a href="/legal/">Legal</a></h2>
+                <a href="/legal/privacy-policy/">Privacy Policy</a>
+                <a href="/legal/terms-of-service/">Terms of Service</a>
+                <a href="/legal/imprint/">Imprint</a>
+                <button class="footer-button" id="show-cookie-notice" type="button" aria-label="Cookie settings" title="Cookie settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM19.6 2.2a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8ZM8.6 8.2a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM14.8 12.4a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM9.4 14.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM15.6 17.2a1.05 1.05 0 1 0 0 2.1 1.05 1.05 0 0 0 0-2.1Z"/></svg></button>
+            </nav>
+        </div>
+        <div class="footer-wordmark" aria-hidden="true"><span>Disc-Tools</span></div>
+    </footer>
+    <aside class="cookie-notice ad-consent-notice" id="cookie-notice" aria-labelledby="cookie-title" hidden>
+        <h2 id="cookie-title"><i class="fa-solid fa-cookie-bite" aria-hidden="true"></i> Cookies &amp; storage</h2>
+        <p>Disc-Tools uses essential storage for site features. You can also allow analytics with Umami and advertising with Google AdSense.</p>
+        <div class="cookie-actions ad-consent-actions">
+            <button class="button button-primary" type="button" data-ad-consent="allow">Accept all</button>
+            <button class="button button-outline" type="button" data-ad-consent="deny">Only essentials</button>
+            <button class="button button-outline" id="select-ad-consent" type="button" aria-expanded="false" aria-controls="ad-consent-options">Select <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+        </div>
+        <div class="ad-consent-options" id="ad-consent-options" hidden>
+            <div class="ad-consent-option">
+                <div>
+                    <label for="essential-storage">Essential</label>
+                    <p id="essential-storage-description">Required for login and core features.</p>
+                </div>
+                <input class="ad-consent-switch" id="essential-storage" type="checkbox" role="switch" aria-describedby="essential-storage-description" checked disabled>
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-advertising">Google AdSense advertising</label>
+                <input class="ad-consent-switch" id="allow-advertising" type="checkbox" role="switch">
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-analytics">Umami analytics</label>
+                <input class="ad-consent-switch" id="allow-analytics" type="checkbox" role="switch">
+            </div>
+            <button class="button button-primary" id="save-ad-consent" type="button">Save selection</button>
+        </div>
+        <a class="ad-consent-policy" href="/legal/privacy-policy/">Privacy Policy</a>
+    </aside>
+</body>
+</html>
