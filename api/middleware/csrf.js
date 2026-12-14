@@ -10,7 +10,12 @@ function csrfMiddleware(req, res, next) {
     // same-site Origin. Bearer/API-key and unauthenticated requests are
     // not CSRF-able and pass through.
     if (hasAuthCookie || isAdmin) {
-        const origin = req.headers.origin;
+        let origin = req.headers.origin;
+        // Some mobile browsers (Opera) omit Origin on same-site POSTs.
+        // Fall back to Referer origin, still requiring an allowed site.
+        if (!origin && req.headers.referer) {
+            try { origin = new URL(req.headers.referer).origin; } catch { origin = undefined; }
+        }
         if (!origin || !allowedOrigins.includes(origin)) {
             console.warn(`[CSRF] Blocked ${req.method} ${req.path} without valid Origin: ${origin}`);
             return res.status(403).json({ error: 'CSRF blocked - invalid origin' });
