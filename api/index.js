@@ -1048,6 +1048,30 @@ app.get('/api/server-lookup/:id', authMiddleware, async (req, res) => {
             }
         }
 
+        // No invite (or invite failed): if our bot is in the guild, fetch
+        // icon/banner directly so the card is not blank.
+        if (!guildInfo && BOT_TOKEN) {
+            try {
+                const guild = await discordFetch(`https://discord.com/api/v10/guilds/${guildId}?with_counts=true`, BOT_TOKEN, 'Bot ');
+                if (guild && guild.id) {
+                    guildInfo = {
+                        icon: guild.icon || null,
+                        banner: guild.banner || null,
+                        splash: guild.splash || null,
+                        description: guild.description || null,
+                        features: Array.isArray(guild.features) ? guild.features : [],
+                        verification_level: guild.verification_level != null ? guild.verification_level : null,
+                        boost_count: guild.premium_subscription_count != null ? guild.premium_subscription_count : null,
+                        premium_tier: guild.premium_tier != null ? guild.premium_tier : null,
+                        member_count: guild.approximate_member_count != null ? guild.approximate_member_count : null,
+                        invite_expires_at: null
+                    };
+                }
+            } catch (e) {
+                console.error('[SERVER-LOOKUP] Bot guild fetch failed:', e.message);
+            }
+        }
+
         if (!isPremium) {
             try {
                 await db.query(
