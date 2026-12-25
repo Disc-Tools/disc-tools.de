@@ -5,6 +5,8 @@ const router = express.Router();
 const crypto = require('crypto');
 const db = require('../db');
 const authMiddleware = require('../middleware/auth');
+const { resolveSession } = require('../middleware/auth');
+const jwt = require('jsonwebtoken');
 
 const BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
 const GUILD_ID = process.env.GUILD_ID || '1502369884322136326';
@@ -241,6 +243,156 @@ router.put('/jobs/admin/applications/:id', authMiddleware, requireTeam, async (r
     console.error('[JOBS] Admin update failed:', e.message);
     res.status(500).json({ error: 'Could not save.' });
   }
+});
+
+// --- Backend gate for jobs /admin/ (nginx auth_request) ---
+// Main auth cookies are __Host- host-only on disc-tools.de, so jobs.
+// never sees them. Team members get a short handoff token from
+// disc-tools.de, nginx exchanges it for a jobs-domain admin cookie.
+const ADMIN_COOKIE = 'dt_jobs_admin';
+function signAdmin(userId, type, expiresIn) {
+  return jwt.sign({ sub: String(userId), scope: 'jobs-admin', type },
+    process.env.JWT_SECRET, { expiresIn, algorithm: 'HS256' });
+}
+function verifyAdmin(token, type) {
+  try {
+    const d = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    return d.scope === 'jobs-admin' && d.type === type ? String(d.sub) : null;
+  } catch { return null; }
+}
+
+// User-initiated entry (button on /no-access/ or team menu link).
+router.get('/jobs/admin/enter', async (req, res) => {
+  const session = await resolveSession(req);
+  if (!session.user) {
+    return res.redirect('https://disc-tools.de/api/auth/login?redirect=' +
+      encodeURIComponent('https://disc-tools.de/api/jobs/admin/enter'));
+  }
+  if (!(await isTeam(String(session.user.id)))) {
+    return res.redirect('https://jobs.disc-tools.de/no-access/');
+  }
+  const next = req.query.next === '/admin/roles/' ? '/admin/roles/' : '/admin/';
+  res.set('Cache-Control', 'no-store');
+  res.redirect('https://jobs.disc-tools.de' + next + '?t=' + signAdmin(session.user.id, 'handoff', '60s'));
+});
+
+// nginx auth_request target: 200 = serve /admin/, else 401 -> /no-access/
+router.get('/jobs/admin/check', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  let userId = verifyAdmin(req.cookies?.[ADMIN_COOKIE] || '', 'session');
+  let fresh = false;
+  if (!userId) {
+    try {
+      const orig = new URL(req.headers['x-original-uri'] || '', 'https://jobs.disc-tools.de');
+      userId = verifyAdmin(orig.searchParams.get('t') || '', 'handoff');
+      fresh = !!userId;
+    } catch { /* fall through to 401 */ }
+  }
+  if (!userId || !(await isTeam(userId))) return res.status(401).json({ error: 'Team only' });
+  if (fresh) {
+    res.set('Set-Cookie', ADMIN_COOKIE + '=' + signAdmin(userId, 'session', '7d') +
+      '; HttpOnly; Secure; SameSite=Lax; Path=/admin/; Max-Age=604800');
+  }
+  res.json({ ok: true });
+});
+
+// --- Backend gate for ads /dashboard/ (nginx auth_request) ---
+// Any logged-in Disc-Tools user; handoff like jobs admin above.
+const ADS_COOKIE = 'dt_ads_dash';
+function signAds(userId, type, expiresIn) {
+  return jwt.sign({ sub: String(userId), scope: 'ads-dashboard', type },
+    process.env.JWT_SECRET, { expiresIn, algorithm: 'HS256' });
+}
+function verifyAds(token, type) {
+  try {
+    const d = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    return d.scope === 'ads-dashboard' && d.type === type ? String(d.sub) : null;
+  } catch { return null; }
+}
+router.get('/ads/dashboard/enter', async (req, res) => {
+  const session = await resolveSession(req);
+  if (!session.user) {
+    return res.redirect('https://disc-tools.de/api/auth/login?redirect=' +
+      encodeURIComponent('https://disc-tools.de/api/ads/dashboard/enter'));
+  }
+  res.set('Cache-Control', 'no-store');
+  res.redirect('https://ads.disc-tools.de/dashboard/?t=' + signAds(session.user.id, 'handoff', '60s'));
+});
+router.get('/ads/dashboard/check', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  let userId = verifyAds(req.cookies?.[ADS_COOKIE] || '', 'session');
+  let fresh = false;
+  if (!userId) {
+    try {
+      const orig = new URL(req.headers['x-original-uri'] || '', 'https://ads.disc-tools.de');
+      userId = verifyAds(orig.searchParams.get('t') || '', 'handoff');
+      fresh = !!userId;
+    } catch { /* 401 */ }
+  }
+  if (!userId) return res.status(401).json({ error: 'Login required' });
+  if (fresh) {
+    res.set('Set-Cookie', ADS_COOKIE + '=' + signAds(userId, 'session', '7d') +
+      '; HttpOnly; Secure; SameSite=Lax; Path=/dashboard/; Max-Age=604800');
+  }
+  res.json({ ok: true });
+});
+
+// --- Backend page gates (2026-12-25 frontend-auth audit) ---
+// Login-only page shells are gated in nginx via auth_request; these
+// endpoints are the backend check. Cross-subdomain pages (jobs
+// applications, partner portal) use the same handoff-cookie pattern
+// as jobs admin / ads dashboard above, because main auth cookies
+// are __Host- host-only on disc-tools.de.
+function makeGate(scope, cookie, cookiePath, enterPath, targetUrl) {
+  const sign = (userId, type, expiresIn) => jwt.sign(
+    { sub: String(userId), scope, type }, process.env.JWT_SECRET,
+    { expiresIn, algorithm: 'HS256' });
+  const verify = (token, type) => {
+    try {
+      const d = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      return d.scope === scope && d.type === type ? String(d.sub) : null;
+    } catch { return null; }
+  };
+  router.get(enterPath, async (req, res) => {
+    const session = await resolveSession(req);
+    if (!session.user) {
+      return res.redirect('https://disc-tools.de/api/auth/login?redirect=' +
+        encodeURIComponent('https://disc-tools.de/api' + enterPath));
+    }
+    res.set('Cache-Control', 'no-store');
+    res.redirect(targetUrl + '?t=' + sign(session.user.id, 'handoff', '60s'));
+  });
+  router.get(enterPath.replace(/\/enter$/, '/check'), async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    let userId = verify(req.cookies?.[cookie] || '', 'session');
+    let fresh = false;
+    if (!userId) {
+      try {
+        const orig = new URL(req.headers['x-original-uri'] || '', targetUrl);
+        userId = verify(orig.searchParams.get('t') || '', 'handoff');
+        fresh = !!userId;
+      } catch { /* 401 */ }
+    }
+    if (!userId) return res.status(401).json({ error: 'Login required' });
+    if (fresh) {
+      res.set('Set-Cookie', cookie + '=' + sign(userId, 'session', '7d') +
+        '; HttpOnly; Secure; SameSite=Lax; Path=' + cookiePath + '; Max-Age=604800');
+    }
+    res.json({ ok: true });
+  });
+}
+makeGate('jobs-applications', 'dt_jobs_apps', '/applications/',
+  '/jobs/applications/enter', 'https://jobs.disc-tools.de/applications/');
+makeGate('partner-portal', 'dt_partner', '/',
+  '/partner-portal/enter', 'https://partner.disc-tools.de/');
+
+// Main-site login-only pages (same host, session cookie visible):
+// nginx auth_request target, 200 = logged in, else 401 -> /no-access/
+router.get('/gate/main/check', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const session = await resolveSession(req);
+  if (!session.user) return res.status(401).json({ error: 'Login required' });
+  res.json({ ok: true });
 });
 
 module.exports = router;
