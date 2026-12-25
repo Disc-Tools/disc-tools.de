@@ -1,81 +1,85 @@
-/* Christmas catch game — flat, native Disc-Tools style, restrained festive accents */
+/* Christmas catch game — native Disc-Tools style: site tokens, flat cards */
 .xmas-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
-.xmas-game-card{background:#1e1f22;border:1px solid #2b2d31;border-radius:16px;padding:16px}
-.xmas-hud{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
-.xmas-hud .xmas-stat{background:#2b2d31;border-radius:10px;padding:8px 14px;font-weight:700;min-width:96px;text-align:center}
-.xmas-hud .xmas-stat small{display:block;font-weight:600;color:#b5bac1;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
-.xmas-lives{color:#ed4245;letter-spacing:2px}
-.xmas-stage{position:relative;border-radius:12px;overflow:hidden;background:#17181c;border:1px solid #2b2d31;display:flex;align-items:center;justify-content:center}
+.xmas-game-card{background:var(--surface,#12161f);border:1px solid var(--border,#232c40);border-radius:8px;padding:18px}
+.xmas-hud{display:flex;gap:0;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.xmas-hud .xmas-stat{padding:2px 18px 2px 0;margin-right:18px;border-right:1px solid var(--border,#232c40);font-weight:700;font-size:18px;line-height:1.25}
+.xmas-hud .xmas-stat:last-child{border-right:none;margin-right:0;padding-right:0}
+.xmas-hud .xmas-stat small{display:block;font-weight:600;color:var(--muted,#a6b0c5);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.xmas-lives{color:#ed4245;letter-spacing:2px;font-size:15px}
+.xmas-stage{position:relative;border-radius:8px;overflow:hidden;background:var(--bg,#0a0d13);border:1px solid var(--border,#232c40);display:flex;align-items:center;justify-content:center}
 .xmas-stage canvas{display:block;width:100%;height:auto;aspect-ratio:720/520;touch-action:none;cursor:pointer}
-.xmas-overlay{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(23,24,28,.82);overflow-y:auto}
+.xmas-overlay{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(10,13,19,.84);overflow-y:auto}
 .xmas-overlay[hidden]{display:none}
-.xmas-overlay h2{margin:0;font-size:28px}
-.xmas-overlay p{margin:0;color:#dbdee1;max-width:420px}
-.xmas-overlay .xmas-big-score{font-size:44px;font-weight:800;color:#fff;line-height:1}
-.xmas-status{min-height:24px;margin-top:12px;color:#dbdee1}
-.xmas-status a{color:#8ea1e1}
+.xmas-overlay h2{margin:0;font-size:26px}
+.xmas-overlay p{margin:0;color:var(--muted,#a6b0c5);max-width:420px}
+.xmas-overlay .xmas-big-score{font-size:44px;font-weight:800;color:var(--text,#edf1fa);line-height:1}
+.xmas-status{min-height:24px;margin-top:12px;color:var(--muted,#a6b0c5)}
+.xmas-status a{color:var(--accent,#9da5ff)}
 .xmas-side{display:flex;flex-direction:column;gap:24px}
-.xmas-card{background:#1e1f22;border:1px solid #2b2d31;border-radius:16px;padding:18px}
-.xmas-card h2{margin-top:0;font-size:20px}
-.xmas-card p,.xmas-card li{color:#dbdee1}
-.xmas-prize{border-left:4px solid #c0392b}
-.xmas-prize strong{color:#fff}
-.xmas-countdown{font-weight:800;color:#fff}
-.xmas-board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.xmas-board li{display:flex;align-items:center;gap:10px;background:#2b2d31;border-radius:10px;padding:7px 10px}
-.xmas-board .xmas-rank{font-weight:800;width:28px;text-align:center;color:#b5bac1}
-.xmas-board li:nth-child(1) .xmas-rank{color:#f1c40f}
-.xmas-board li:nth-child(2) .xmas-rank{color:#dfe3e8}
-.xmas-board li:nth-child(3) .xmas-rank{color:#e67e22}
-.xmas-board img{width:28px;height:28px;border-radius:50%;background:#17181c}
-.xmas-board .xmas-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-weight:600}
-.xmas-board .xmas-score{font-weight:800;color:#fff}
-.xmas-board .xmas-winner-tag{background:#c0392b;color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;text-transform:uppercase;letter-spacing:.05em}
-.xmas-me{margin-top:12px;color:#dbdee1}
-.xmas-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;color:#b5bac1;font-size:14px}
-.xmas-home-banner{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#1e1f22;border:1px solid #2b2d31;border-left:4px solid #c0392b;border-radius:14px;padding:16px 20px;margin:24px 0}
-.xmas-home-banner p{margin:4px 0 0;color:#dbdee1}
-.xmas-home-banner h2{margin:0;font-size:20px}
+.xmas-card{background:var(--surface,#12161f);border:1px solid var(--border,#232c40);border-radius:8px;padding:18px}
+.xmas-card h2{margin-top:0;font-size:18px}
+.xmas-card p,.xmas-card li{color:var(--muted,#a6b0c5)}
+.xmas-card ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px}
+.xmas-prize strong{color:var(--text,#edf1fa)}
+.xmas-prize a{color:var(--accent,#9da5ff)}
+.xmas-countdown{font-weight:700;color:var(--text,#edf1fa)}
+.xmas-board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.xmas-board li{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--border,#232c40)}
+.xmas-board li:last-child{border-bottom:none}
+.xmas-board .xmas-rank{font-weight:700;width:24px;text-align:center;color:var(--muted,#a6b0c5);font-size:14px}
+.xmas-board li:nth-child(1) .xmas-rank{color:var(--accent,#9da5ff)}
+.xmas-board img{width:28px;height:28px;border-radius:50%;background:var(--bg,#0a0d13)}
+.xmas-board .xmas-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text,#edf1fa);font-weight:600}
+.xmas-board .xmas-score{font-weight:700;color:var(--text,#edf1fa)}
+.xmas-board .xmas-winner-tag{border:1px solid var(--border,#232c40);color:var(--muted,#a6b0c5);font-size:10px;font-weight:700;border-radius:4px;padding:2px 6px;text-transform:uppercase;letter-spacing:.05em}
+.xmas-me{margin-top:12px;color:var(--muted,#a6b0c5)}
+.xmas-legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;color:var(--muted,#a6b0c5);font-size:14px}
+.xmas-legend i{color:var(--accent,#9da5ff);margin-right:6px}
+.xmas-home-banner{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface,#12161f);border:1px solid var(--border,#232c40);border-radius:8px;padding:18px 20px;margin:24px 0}
+.xmas-home-banner p{margin:4px 0 0;color:var(--muted,#a6b0c5);font-size:15px}
+.xmas-home-banner h2{margin:0;font-size:18px}
+.xmas-home-banner h2 i{color:var(--accent,#9da5ff);margin-right:8px;font-size:15px}
 @media (max-width:900px){.xmas-layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){
 .xmas-game-card{padding:12px}
-.xmas-hud{gap:8px}
-.xmas-hud .xmas-stat{flex:1;min-width:0;padding:7px 6px}
+.xmas-hud .xmas-stat{padding-right:12px;margin-right:12px}
 .xmas-overlay{gap:9px;padding:16px}
-.xmas-overlay h2{font-size:23px}
+.xmas-overlay h2{font-size:22px}
 .xmas-overlay p{font-size:14px}
 .xmas-overlay .xmas-big-score{font-size:34px}
 }
 
 /* Fullscreen + immersive fallback (iOS) */
-.xmas-game-card:fullscreen,.xmas-game-card:-webkit-full-screen{background:#17181c;border:none;border-radius:0;padding:16px;display:flex;flex-direction:column;justify-content:center;overflow:auto}
+.xmas-game-card:fullscreen,.xmas-game-card:-webkit-full-screen{background:var(--bg,#0a0d13);border:none;border-radius:0;padding:16px;display:flex;flex-direction:column;justify-content:center;overflow:auto}
 .xmas-game-card:fullscreen .xmas-stage,.xmas-game-card:-webkit-full-screen .xmas-stage{flex:none}
 .xmas-game-card:fullscreen .xmas-legend,.xmas-game-card:-webkit-full-screen .xmas-legend{display:none}
-.xmas-game-card.xmas-immersive{position:fixed;inset:0;z-index:9999;border:none;border-radius:0;padding:12px;display:flex;flex-direction:column;justify-content:center;overflow:auto;background:#17181c}
+.xmas-game-card.xmas-immersive{position:fixed;inset:0;z-index:9999;border:none;border-radius:0;padding:12px;display:flex;flex-direction:column;justify-content:center;overflow:auto;background:var(--bg,#0a0d13)}
 .xmas-game-card.xmas-immersive .xmas-stage{flex:none}
 .xmas-game-card.xmas-immersive .xmas-legend{display:none}
 body.xmas-lock-scroll{overflow:hidden}
 
 /* Clickable leaderboard + player stats card */
-.xmas-board li.xmas-board-row{cursor:pointer;transition:background .15s ease,transform .15s ease}
-.xmas-board li.xmas-board-row:hover,.xmas-board li.xmas-board-row:focus-visible{background:#35373c;outline:2px solid #5865f2;outline-offset:1px}
-.xmas-board-hint{margin:8px 0 0;color:#b5bac1;font-size:13px}
+.xmas-board li.xmas-board-row{cursor:pointer;transition:background .15s ease}
+.xmas-board li.xmas-board-row:hover,.xmas-board li.xmas-board-row:focus-visible{background:var(--hover,#171c29);outline:2px solid var(--accent,#9da5ff);outline-offset:-2px}
+.xmas-board-hint{margin:8px 0 0;color:var(--muted,#a6b0c5);font-size:13px}
 .xmas-player-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:18px}
 .xmas-player-backdrop[hidden]{display:none}
-.xmas-player-card{position:relative;width:min(440px,100%);max-height:calc(100dvh - 36px);overflow-y:auto;background:#1e1f22;border:1px solid #2b2d31;border-top:4px solid #c0392b;border-radius:16px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.5);animation:xmas-player-in .22s ease}
+.xmas-player-card{position:relative;width:min(440px,100%);max-height:calc(100dvh - 36px);overflow-y:auto;background:var(--surface,#12161f);border:1px solid var(--border,#232c40);border-radius:8px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.5);animation:xmas-player-in .22s ease}
 @keyframes xmas-player-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-.xmas-player-close{position:absolute;top:10px;right:12px;width:36px;height:36px;border:none;border-radius:50%;background:#2b2d31;color:#fff;font-size:22px;line-height:1;cursor:pointer}
-.xmas-player-close:hover,.xmas-player-close:focus-visible{background:#35373c;outline:2px solid #5865f2}
+.xmas-player-close{position:absolute;top:10px;right:12px;width:36px;height:36px;border:1px solid var(--border,#232c40);border-radius:7px;background:transparent;color:var(--text,#edf1fa);font-size:20px;line-height:1;cursor:pointer}
+.xmas-player-close:hover,.xmas-player-close:focus-visible{background:var(--hover,#171c29);outline:2px solid var(--accent,#9da5ff)}
 .xmas-player-head{display:flex;align-items:center;gap:14px;padding-right:40px}
-.xmas-player-head img{width:64px;height:64px;border-radius:50%;background:#17181c}
-.xmas-player-head h2{margin:0;font-size:24px;color:#fff;overflow-wrap:anywhere}
-.xmas-player-head p{margin:4px 0 0;color:#f1c40f;font-weight:800}
-.xmas-player-status{color:#dbdee1;min-height:20px}
+.xmas-player-head img{width:64px;height:64px;border-radius:50%;background:var(--bg,#0a0d13)}
+.xmas-player-head h2{margin:0;font-size:22px;color:var(--text,#edf1fa);overflow-wrap:anywhere}
+.xmas-player-head p{margin:4px 0 0;color:var(--accent,#9da5ff);font-weight:700}
+.xmas-player-status{color:var(--muted,#a6b0c5);min-height:20px}
 .xmas-player-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 0}
 .xmas-player-stats[hidden]{display:none}
-.xmas-player-stats>div{background:#2b2d31;border-radius:10px;padding:10px 12px}
-.xmas-player-stats dt{color:#b5bac1;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.xmas-player-stats dd{margin:4px 0 0;color:#fff;font-size:24px;font-weight:800;line-height:1.2;height:1.2em;overflow:hidden}
+.xmas-player-stats>div{border:1px solid var(--border,#232c40);border-radius:8px;padding:10px 12px}
+.xmas-player-stats dt{color:var(--muted,#a6b0c5);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.xmas-player-stats dd{margin:4px 0 0;color:var(--text,#edf1fa);font-size:22px;font-weight:800;line-height:1.2;height:1.2em;overflow:hidden}
 .xmas-player-stats .xmas-player-wide{grid-column:1/-1}
-.xmas-player-stats .xmas-player-wide dd{font-size:18px}
+.xmas-player-stats .xmas-player-wide dd{font-size:17px}
 @media (prefers-reduced-motion:reduce){.xmas-player-card{animation:none}.xmas-board li.xmas-board-row{transition:none}}
+.xmas-overlay{scrollbar-width:none}
+.xmas-overlay::-webkit-scrollbar{display:none}

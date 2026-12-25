@@ -87,6 +87,7 @@ const pluginRoutes = require('./routes/plugin');
 const newToolsRoutes = require('./routes/newTools');
 const exampleMemberRoutes = require('./routes/exampleMember');
 const christmasRoutes = require('./routes/christmas');
+const jobsRoutes = require('./routes/jobs');
 
 // Register routes
 app.use('/', tiktokRoutes);
@@ -108,6 +109,7 @@ app.use('/api', pluginRoutes);
 app.use('/api', newToolsRoutes);
 app.use('/api', exampleMemberRoutes);
 app.use('/api', christmasRoutes);
+app.use('/api', jobsRoutes);
 
 // --- Team Endpoint ---
 const db = require('./db');
@@ -721,6 +723,40 @@ async function cleanupLinktreeProfiles() {
 
 cleanupLinktreeProfiles();
 setInterval(cleanupLinktreeProfiles, 60 * 60 * 1000);
+
+// --- Developer API log retention (30 days) ---
+async function cleanupDeveloperApiRequests() {
+    try {
+        const result = await db.query(
+            `DELETE FROM developer_api_requests WHERE created_at < NOW() - INTERVAL '30 days'`
+        );
+        if (result.rowCount > 0) {
+            console.log(`[API LOG RETENTION] Deleted ${result.rowCount} developer_api_requests older than 30 days`);
+        }
+    } catch (e) {
+        console.error('[API LOG RETENTION] Cleanup failed:', e.message);
+    }
+}
+
+cleanupDeveloperApiRequests();
+setInterval(cleanupDeveloperApiRequests, 24 * 60 * 60 * 1000);
+
+async function cleanupSnooperLog() {
+    try {
+        const result = await db.query(
+            `DELETE FROM snooper_log WHERE created_at < NOW() - INTERVAL '30 days'`
+        );
+        if (result.rowCount > 0) {
+            console.log(`[SNOOPER RETENTION] Deleted ${result.rowCount} snooper_log rows older than 30 days`);
+        }
+    } catch (e) {
+        console.error('[SNOOPER RETENTION] Cleanup failed:', e.message);
+    }
+}
+
+cleanupSnooperLog();
+setInterval(cleanupSnooperLog, 24 * 60 * 60 * 1000);
+
 
 // --- User Lookup ---
 (async () => {

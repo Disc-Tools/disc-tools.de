@@ -72,16 +72,52 @@ function sendDeveloperBan(res) {
 }
 
 // --- OAuth2 Login Flow ---
-function startLogin(req, res, developer = false) {
-    let redirect = '/u/';
-    const rq = req.query.redirect;
-    if (typeof rq === 'string' && rq.length < 500) {
-        if (rq.startsWith('/') && !rq.includes('//') && !rq.includes(':')) {
-            redirect = rq;
-        } else if (/^https:\/\/(partner\.disc-tools\.de|disc-tools\.de|www\.disc-tools\.de|admin\.disc-tools\.de|dash\.disc-tools\.de)(\/|$)/.test(rq)) {
-            redirect = rq;
+// Return-to-origin after login: only same-site relative paths (or the
+// allowlisted Disc-Tools subdomains used by partner/admin/dash flows).
+// Anything else falls back, so this can never become an open redirect.
+const RETURN_HOSTS = new Set([
+    'disc-tools.de', 'www.disc-tools.de', 'partner.disc-tools.de',
+    'admin.disc-tools.de', 'dash.disc-tools.de', 'advertising.disc-tools.de', 'ads.disc-tools.de', 'jobs.disc-tools.de'
+]);
+
+function isAuthLoopPath(pathname) {
+    return pathname === '/login'
+        || pathname.startsWith('/api/auth/')
+        || pathname.startsWith('/auth/')
+        || pathname.startsWith('/success/login');
+}
+
+function validateReturnTo(value, fallback = '/u/') {
+    if (typeof value !== 'string' || !value || value.length > 800) return fallback;
+    // No control chars, no backslashes (browsers treat /\host as //host).
+    if (/[\u0000-\u001f\u007f\\]/.test(value)) return fallback;
+    if (value.startsWith('/')) {
+        if (value.startsWith('//')) return fallback;
+        let decodedPath;
+        try {
+            decodedPath = decodeURIComponent(value.split(/[?#]/)[0]);
+        } catch {
+            return fallback;
         }
+        if (decodedPath.startsWith('//') || decodedPath.includes('\\') || isAuthLoopPath(decodedPath)) {
+            return fallback;
+        }
+        return value;
     }
+    try {
+        const url = new URL(value);
+        if (url.protocol !== 'https:' || url.username || url.password
+            || !RETURN_HOSTS.has(url.hostname) || isAuthLoopPath(url.pathname)) {
+            return fallback;
+        }
+        return url.toString();
+    } catch {
+        return fallback;
+    }
+}
+
+function startLogin(req, res, developer = false) {
+    const redirect = validateReturnTo(req.query.redirect, '/u/');
     if (developer && req.hostname !== DEVELOPER_HOST) return res.sendStatus(404);
     const redirectUri = developer ? DEVELOPER_REDIRECT_URI : REDIRECT_URI;
     if (!developer) res.cookie(COOKIES.redirectTo, redirect, {
@@ -139,7 +175,6 @@ async function handleAuthCallback(req, res, developer = false) {
     const stateCookie = developer ? DEVELOPER_STATE : COOKIES.oauthState;
     const redirectUri = developer ? DEVELOPER_REDIRECT_URI : REDIRECT_URI;
     const code = req.query.code;
-    if (!code) return res.status(400).send('No code provided');
 
     const expectedState = req.cookies[stateCookie];
     const receivedState = req.query.state;
@@ -147,7 +182,16 @@ async function handleAuthCallback(req, res, developer = false) {
         return res.status(403).send('Invalid state parameter – possible CSRF attack.');
     }
     res.clearCookie(stateCookie, HOST_COOKIE);
-    if (!developer) ;
+
+    // User cancelled/denied on Discord: send them back where they started.
+    if (!code) {
+        if (req.query.error && !developer) {
+            const backTo = validateReturnTo(req.cookies[COOKIES.redirectTo], '/');
+            res.clearCookie(COOKIES.redirectTo, HOST_COOKIE);
+            return res.redirect(backTo);
+        }
+        return res.status(400).send('No code provided');
+    }
 
     try {
         const tokenResponse = await axios.post('https://discord.com/api/oauth2/token', new URLSearchParams({
@@ -250,15 +294,9 @@ async function handleAuthCallback(req, res, developer = false) {
         } catch (e) {
             console.error('[AUTH] Session tracking failed:', e.message);
         }
-        const rawRedirect = req.cookies[COOKIES.redirectTo] || '/';
-        let redirectTo = '/';
-        if (typeof rawRedirect === 'string' && rawRedirect.length < 800) {
-            if (rawRedirect.startsWith('/') && !rawRedirect.includes('//')) redirectTo = rawRedirect;
-            else if (/^https:\/\/(partner\.disc-tools\.de|disc-tools\.de|www\.disc-tools\.de|admin\.disc-tools\.de|dash\.disc-tools\.de)(\/|$)/.test(rawRedirect)) redirectTo = rawRedirect;
-        }
+        // Back to the page the user clicked Login on (validated, same-site only).
+        const redirectTo = validateReturnTo(req.cookies[COOKIES.redirectTo], '/');
         res.clearCookie(COOKIES.redirectTo, HOST_COOKIE);
-        
-        // Prevent open redirect to external domain – already validated
         res.redirect(redirectTo);
     } catch (error) {
         console.error('[AUTH] Callback failed:', error.message);
@@ -1068,4 +1106,5 @@ router.get('/guild-profile', async (req, res) => {
     }
 });
 
+router.validateReturnTo = validateReturnTo;
 module.exports = router;

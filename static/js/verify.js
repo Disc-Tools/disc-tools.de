@@ -58,7 +58,7 @@
         submit.textContent = 'Verifying…';
 
         try {
-            const response = await fetch('/api/verify/complete', { method: 'POST', credentials: 'same-origin' });
+            const response = await fetch('/api/verify/complete', { method: 'POST', credentials: 'same-origin', headers: { 'X-Disc-Tools-Client': '1' } });
             if (response.status === 401) {
                 showLogin();
                 return;

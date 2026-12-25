@@ -1,4 +1,4 @@
-const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 'https://www.disc-tools.de', 'https://dash.disc-tools.de', 'https://partner.disc-tools.de', 'https://developers.disc-tools.de'];
+const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 'https://www.disc-tools.de', 'https://dash.disc-tools.de', 'https://partner.disc-tools.de', 'https://developers.disc-tools.de', 'https://advertising.disc-tools.de', 'https://ads.disc-tools.de', 'https://jobs.disc-tools.de'];
 const AUTH_COOKIES = ['__Host-token', '__Host-session-id', 'token', 'session_id'];
 function csrfMiddleware(req, res, next) {
     if (!['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) return next();
@@ -16,7 +16,8 @@ function csrfMiddleware(req, res, next) {
         if (!origin && req.headers.referer) {
             try { origin = new URL(req.headers.referer).origin; } catch { origin = undefined; }
         }
-        if (!origin || !allowedOrigins.includes(origin)) {
+        const fetchSite = req.headers['sec-fetch-site'];
+        if ((!origin || !allowedOrigins.includes(origin)) && !['same-origin','same-site'].includes(fetchSite) && req.headers['x-disc-tools-client'] !== '1') {
             console.warn(`[CSRF] Blocked ${req.method} ${req.path} without valid Origin: ${origin}`);
             return res.status(403).json({ error: 'CSRF blocked - invalid origin' });
         }

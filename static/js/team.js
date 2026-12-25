@@ -38,7 +38,7 @@
         const avatarImage = image(member.avatarURL, 'team-avatar-image');
         if (avatarImage) avatar.append(avatarImage);
         if (/^a_[a-f0-9]{32}$/.test(member.avatarDecorationAsset)) {
-            avatar.append(image(`https://cdn.discordapp.com/avatar-decoration-presets/${member.avatarDecorationAsset}.png`, 'team-decoration'));
+            avatar.append(image(`https://cdn.discordapp.com/avatar-decoration-presets/${member.avatarDecorationAsset}.png?size=160&passthrough=true`, 'team-decoration'));
         }
 
         const presence = Object.hasOwn(presences, member.onlineStatus) ? member.onlineStatus : 'offline';

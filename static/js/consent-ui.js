@@ -171,6 +171,7 @@
         // A ping poll is a second signal: message visible -> hidden means
         // the visitor answered. (Google's ping callback passes no success
         // flag, so only the data is checked.)
+        let hiddenSince = 0;
         const tick = () => {
             if (settled || adsPushed) return;
             if (Date.now() - started > 120000) return;
@@ -180,8 +181,20 @@
                     window.__tcfapi('ping', 2, data => {
                         if (!data) return;
                         if (data.gdprApplies === false) pushOnce();
-                        else if (data.displayStatus === 'visible') sawMessage = true;
+                        else if (data.displayStatus === 'visible') { sawMessage = true; hiddenSince = 0; }
                         else if (sawMessage && data.cmpLoaded && data.displayStatus === 'hidden') pushOnce();
+                        else if (data.cmpLoaded && data.displayStatus === 'hidden') {
+                            // Returning visitor: consent already stored, the
+                            // message never shows, and tcloaded can be missed
+                            // if the listener registered too early/late --
+                            // slots then stayed hidden forever. If the CMP
+                            // is loaded and its message stays hidden for a
+                            // sustained grace period (long enough that a
+                            // first-visit message would have appeared), the
+                            // consent state is settled: push.
+                            if (!hiddenSince) hiddenSince = Date.now();
+                            else if (Date.now() - hiddenSince >= 5000) pushOnce();
+                        }
                     });
                 } else if (!googleCmpPresent()) {
                     // CMP vanished (blocked after load): own-banner gate.
@@ -200,11 +213,21 @@
     async function startAds() {
         if (!live || !slots.length || adsInitStarted) return;
         adsInitStarted = true;
-        eligibility ??= fetch('/api/alt-lookup/eligibility', {
-            cache: 'no-store',
-            signal: AbortSignal.timeout(8000),
-        }).then(async response => response.ok && (await response.json()).isPremium === false)
-            .catch(() => false);
+        // Retry once: a single slow/failed eligibility check used to mean
+        // no ads for the whole page view. Still fail closed (no script)
+        // if premium status stays unknown, so Premium never sees ads.
+        eligibility ??= (async () => {
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    const response = await fetch('/api/alt-lookup/eligibility', {
+                        cache: 'no-store',
+                        signal: AbortSignal.timeout(8000),
+                    });
+                    if (response.ok) return (await response.json()).isPremium === false;
+                } catch { /* retry once below */ }
+            }
+            return false;
+        })();
         // Premium (or eligibility unknown): no ad script at all, so Premium
         // users never see Google's consent message either.
         if (!await eligibility) {
@@ -239,7 +262,7 @@
         }
         await stylesReady;
 
-        if (await waitForGoogleCmp(3000)) {
+        if (await waitForGoogleCmp(8000)) {
             useGoogleConsent();
             // Do not push yet: units pushed before the consent choice is
             // made get no-filled and never retry. Push once it settles.

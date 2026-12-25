@@ -1,4 +1,28 @@
 (() => {
+    // Return to this page after login: point every Login link's redirect
+    // param at the current path + query + hash. The API validates it
+    // server-side (same-site only), so this is purely a convenience.
+    const here = () => window.location.pathname + window.location.search + window.location.hash;
+    const skipReturnTo = () => /^\/(success|blocked|api\/auth)\//.test(window.location.pathname);
+    const setReturnTo = link => {
+        try {
+            const url = new URL(link.href);
+            url.searchParams.set('redirect', here());
+            link.href = url.toString();
+        } catch {
+            // Leave the link as-is if its href can't be parsed.
+        }
+    };
+    if (!skipReturnTo()) {
+        document.querySelectorAll('a[href*="/api/auth/login"]').forEach(setReturnTo);
+        // Also catch login links injected later (tool gates, demo banners)
+        // and capture the URL as it is at click time.
+        document.addEventListener('click', event => {
+            const link = event.target.closest?.('a[href*="/api/auth/login"]');
+            if (link && !skipReturnTo()) setReturnTo(link);
+        }, true);
+    }
+
     const accountLink = document.getElementById('account-link');
     const menu = document.getElementById('account-menu');
     const trigger = document.getElementById('account-trigger');

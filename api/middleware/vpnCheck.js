@@ -144,6 +144,11 @@ async function vpnMiddleware(req, res, next) {
         }
     }
 
+    // Public read-only Christmas endpoints: leaderboard + player stats are
+    // shown to logged-out visitors, so flagged/VPN IPs must not 403 them.
+    // IP-ban check above still applies; start/submit stay protected.
+    if (req.method === 'GET' && /^\/christmas\/(leaderboard|player\/)/.test(req.path)) return next();
+
     // Plugin API: the route itself requires a valid developer API key,
     // so skip the VPN check (IP bans above still apply). Without this,
     // plugin users on a VPN - and keyless requests, which should get a

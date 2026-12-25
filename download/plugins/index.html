@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Vencord username history plugin by Disc-Tools: right-click any Discord user for recorded username changes, account checker score and user lookup, without leaving Discord. Desktop/Vesktop, Premium + API key.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Disc-Tools">
+    <meta property="og:url" content="https://disc-tools.de/download/plugins/">
+    <meta property="og:title" content="Vencord Username History Plugin | Disc-Tools">
+    <meta property="og:description" content="Vencord username history plugin by Disc-Tools: right-click any Discord user for recorded username changes, account checker score and user lookup, without leaving Discord. Desktop/Vesktop, Premium + API key.">
+    <meta property="og:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Vencord Username History Plugin | Disc-Tools">
+    <meta name="twitter:description" content="Vencord username history plugin by Disc-Tools: right-click any Discord user for recorded username changes, account checker score and user lookup, without leaving Discord. Desktop/Vesktop, Premium + API key.">
+    <meta name="twitter:image" content="https://disc-tools.de/static/assets/img/og.png">
+    <title>Vencord Username History Plugin | Disc-Tools</title>
+    <link rel="icon" type="image/svg+xml" href="/static/assets/img/logo.svg?v=20261116-live1">
+    <link rel="stylesheet" href="/static/fa-icons/fa.min.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/site.css?v=20261224-footer4">
+    <script src="/static/js/auth-status.js?v=20261222-return1" defer></script>
+    <script src="/static/js/header.js?v=20261116-live1" defer></script>
+    <script src="/static/js/consent-ui.js?v=20261225-ads1" defer></script>
+    <link rel="stylesheet" href="/static/css/learn.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/learn-learn.css?v=20261116-live1">
+    <link rel="stylesheet" href="/static/css/download-vencord.css?v=20261213-vencord2">
+    <script src="/static/js/download-vencord.js?v=20261213-vencord1" defer></script>
+    <link rel="canonical" href="https://disc-tools.de/download/plugins/">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What does the Disc-Tools Vencord plugin do?", "acceptedAnswer": {"@type": "Answer", "text": "It adds a Disc-Tools submenu to the right-click menu and the profile ⋯ menu in Discord. From there you can open a user's recorded username history, their account checker score and their user lookup details without leaving Discord. Safety flags and compromised-account warnings show at the top of every view."}}, {"@type": "Question", "name": "Do I need Premium to use the plugin?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The plugin talks to disc-tools.de with your own Disc-Tools API key, and creating an API key requires Premium. Username history is Premium-only; user lookup includes 3 free lookups, unlimited with Premium."}}, {"@type": "Question", "name": "Does the plugin work on mobile or in the browser?", "acceptedAnswer": {"@type": "Answer", "text": "No. It only works in the Discord desktop app or Vesktop, with Vencord built from source, because it needs the desktop client to make its API requests. The normal Vencord installer build can't load custom plugins, and mobile and browser Discord are not supported."}}, {"@type": "Question", "name": "Is the plugin safe and open source?", "acceptedAnswer": {"@type": "Answer", "text": "The full source is public on GitHub at github.com/Disc-Tools/vencord-plugin, so you can read exactly what it does before installing. It runs on your PC inside your Discord client and only talks to disc-tools.de with your own API key, which is stored in your local Vencord settings. Client mods like Vencord are use at your own risk."}}, {"@type": "Question", "name": "How do I install the plugin?", "acceptedAnswer": {"@type": "Answer", "text": "Download the zip on this page, copy the discTools folder into Vencord/src/userplugins/ in a Vencord source build, run pnpm build, restart Discord and enable DiscTools in Settings, Vencord, Plugins. The step-by-step commands for Windows, macOS and Linux are in the Install section above."}}]}</script>
+</head>
+<body class="learn-layout">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="header-background" aria-hidden="true"></div>
+        <nav class="nav" aria-label="Main navigation">
+            <a class="brand" href="/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="32" height="32" alt="">Disc-Tools</a>
+            <div class="nav-links">
+                <a href="/tools/">Tools</a>
+                <a href="/learn/">Learn</a>
+                <a href="/team/">Team</a>
+                <a href="/partners/">Partners</a>
+                <a href="https://dash.disc-tools.de/premium">Premium</a>
+            </div>
+            <div class="account-control">
+                <details class="announcement-notifications" id="announcement-notifications">
+                    <summary aria-label="Announcement notifications">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                        </svg>
+                    </summary>
+                    <div class="announcement-notification-panel">
+                        <ul id="announcement-notification-list" aria-live="polite"><li>Loading announcements…</li></ul>
+                        <button type="button" id="announcement-mark-all" aria-disabled="true">Mark all as read</button>
+                    </div>
+                </details>
+                <a id="account-link" class="button button-outline login" href="https://disc-tools.de/api/auth/login?redirect=/success/login/">Log in</a>
+                <details id="account-menu" class="account-menu" hidden>
+                    <summary id="account-trigger" class="button account-profile"></summary>
+                    <div class="account-dropdown">
+                        <a href="/profile/">Profile</a>
+                        <a href="https://developers.disc-tools.de/">Developers</a>
+                        <a href="https://dash.disc-tools.de/">Dashboard</a>
+                        <a href="https://hosting.disc-tools.de/">Hosting</a>
+                        <a href="https://disc-tools.de/api/auth/logout">Logout</a>
+                    </div>
+                </details>
+            </div>
+        </nav>
+    </header>
+
+    <main id="main" class="container">
+        <section class="learn-heading" aria-labelledby="dl-title">
+            <h1 id="dl-title">Disc-Tools <em>Vencord Plugin</em></h1>
+            <p>The Disc-Tools Vencord username history plugin: right-click any user in Discord, or open their profile and click the <strong>⋯</strong> menu, then open <strong>Disc-Tools</strong> to see their <strong>username history</strong>, <strong>account checker</strong> score and <strong>user lookup</strong> details — without leaving Discord. Safety flags and compromised-account warnings show at the top of every view.</p>
+            <p>The plugin runs on your PC inside your Discord client and only talks to disc-tools.de with your own API key. Nobody else can see that you're using it.</p>
+            <div class="dl-actions">
+                <a class="button button-primary" href="/static/downloads/disc-tools-vencord-plugin.zip" download>Download plugin (.zip)</a>
+                <a class="button button-outline" href="https://developers.disc-tools.de/">Get an API key</a>
+                <a class="button button-outline" href="https://github.com/Disc-Tools/vencord-plugin" target="_blank" rel="noopener"><i class="fa-brands fa-github" aria-hidden="true"></i> Source on GitHub</a>
+            </div>
+            <p class="dl-meta">Free download · Discord desktop or Vesktop · Premium required for the API key · by Kebab</p>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-requirements">
+            <h2 id="dl-requirements">Before you start</h2>
+            <div class="dl-grid">
+                <div class="dl-card">
+                    <h3>Discord desktop or Vesktop</h3>
+                    <p>Custom Vencord plugins only work in a Vencord build from source. The browser and mobile versions are not supported, and the normal Vencord installer build can't load custom plugins.</p>
+                </div>
+                <div class="dl-card">
+                    <h3>Git, Node.js &amp; pnpm</h3>
+                    <p>You need Git, a current Node.js LTS and pnpm to build Vencord. The steps below install them per system. Every command is a single line — just copy, paste, Enter.</p>
+                </div>
+                <div class="dl-card">
+                    <h3>Premium + API key</h3>
+                    <p>Create a key at <a href="https://developers.disc-tools.de/">developers.disc-tools.de</a>. Premium is required to create one, the key is shown only once, and you should leave the IP allowlist empty. Username history is Premium-only; user lookup includes 3 free lookups, unlimited with Premium.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-install">
+            <h2 id="dl-install">Install</h2>
+            <p>Pick your system. Download the zip above first, then follow the steps in a terminal (PowerShell on Windows).</p>
+            <div class="dl-tabs" role="tablist" aria-label="Operating system">
+                <button class="dl-tab" type="button" role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" data-os="windows">Windows</button>
+                <button class="dl-tab" type="button" role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="false" data-os="macos">macOS</button>
+                <button class="dl-tab" type="button" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="true" data-os="linux">Linux</button>
+            </div>
+
+            <div class="dl-panel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" data-os="windows" hidden>
+                <ol class="dl-steps">
+                    <li>
+                        <p><strong>Install Node.js and Git</strong> (skip if you already have them), then close and reopen PowerShell:</p>
+                        <div class="dl-code"><pre><code>winget install -e --id OpenJS.NodeJS.LTS; winget install -e --id Git.Git</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Install pnpm:</strong></p>
+                        <div class="dl-code"><pre><code>npm install -g pnpm@latest</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Clone Vencord</strong> (in the folder where you want to keep it, e.g. your home folder):</p>
+                        <div class="dl-code"><pre><code>git clone https://github.com/Vendicated/Vencord</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Unzip the plugin and copy it in.</strong> This assumes the zip is in your Downloads folder and you cloned Vencord in the current folder:</p>
+                        <div class="dl-code"><pre><code>Expand-Archive -Force "$env:USERPROFILE\Downloads\disc-tools-vencord-plugin.zip" "$env:USERPROFILE\Downloads\disc-tools-vencord-plugin"; New-Item -ItemType Directory -Force Vencord\src\userplugins | Out-Null; Copy-Item -Recurse -Force "$env:USERPROFILE\Downloads\disc-tools-vencord-plugin\discTools" Vencord\src\userplugins\</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>You should now have <code>Vencord\src\userplugins\discTools\index.tsx</code>.</p>
+                    </li>
+                    <li>
+                        <p><strong>Build and inject</strong> into your Discord install:</p>
+                        <div class="dl-code"><pre><code>cd Vencord; pnpm install --frozen-lockfile; pnpm build; pnpm inject</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p><code>pnpm inject</code> opens the Vencord installer — patch your Discord install there. Vesktop users skip inject, see below.</p>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="dl-panel" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos" data-os="macos" hidden>
+                <ol class="dl-steps">
+                    <li>
+                        <p><strong>Install Node.js and Git.</strong> With <a href="https://brew.sh/">Homebrew</a>:</p>
+                        <div class="dl-code"><pre><code>brew install node git</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>No Homebrew? Install Node.js LTS from <a href="https://nodejs.org/en/download/">nodejs.org</a> and Git from <a href="https://git-scm.com/downloads">git-scm.com</a> instead.</p>
+                    </li>
+                    <li>
+                        <p><strong>Install pnpm:</strong></p>
+                        <div class="dl-code"><pre><code>npm install -g pnpm@latest</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>Permission error (<code>EACCES</code>)? Install it for your user only:</p>
+                        <div class="dl-code"><pre><code>npm install -g --prefix ~/.local pnpm &amp;&amp; export PATH="$HOME/.local/bin:$PATH" &amp;&amp; pnpm --version</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Clone Vencord</strong> (in the folder where you want to keep it, e.g. your home folder):</p>
+                        <div class="dl-code"><pre><code>git clone https://github.com/Vendicated/Vencord</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Unzip the plugin and copy it in.</strong> This assumes the zip is in your Downloads folder and you cloned Vencord in the current folder:</p>
+                        <div class="dl-code"><pre><code>unzip -o ~/Downloads/disc-tools-vencord-plugin.zip -d ~/Downloads/disc-tools-vencord-plugin &amp;&amp; mkdir -p Vencord/src/userplugins &amp;&amp; cp -r ~/Downloads/disc-tools-vencord-plugin/discTools Vencord/src/userplugins/</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>You should now have <code>Vencord/src/userplugins/discTools/index.tsx</code>.</p>
+                    </li>
+                    <li>
+                        <p><strong>Build and inject</strong> into your Discord install:</p>
+                        <div class="dl-code"><pre><code>cd Vencord &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm build &amp;&amp; pnpm inject</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p><code>pnpm inject</code> opens the Vencord installer — patch your Discord install there. Vesktop users skip inject, see below.</p>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="dl-panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" data-os="linux">
+                <ol class="dl-steps">
+                    <li>
+                        <p><strong>Install Git and a current Node.js LTS</strong> — from <a href="https://nodejs.org/en/download/">nodejs.org</a>, your distro's packages, or a version manager like nvm. Check both work:</p>
+                        <div class="dl-code"><pre><code>git --version &amp;&amp; node --version</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Install pnpm for your user</strong> (avoids permission errors when Node lives in <code>/opt</code> or another system folder):</p>
+                        <div class="dl-code"><pre><code>npm install -g --prefix ~/.local pnpm &amp;&amp; export PATH="$HOME/.local/bin:$PATH" &amp;&amp; pnpm --version</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>The <code>export</code> only lasts for this terminal — keep using the same terminal for the next steps, or call <code>~/.local/bin/pnpm</code> directly.</p>
+                    </li>
+                    <li>
+                        <p><strong>Clone Vencord</strong> (in the folder where you want to keep it, e.g. your home folder):</p>
+                        <div class="dl-code"><pre><code>git clone https://github.com/Vendicated/Vencord</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                    </li>
+                    <li>
+                        <p><strong>Unzip the plugin and copy it in.</strong> This assumes the zip is in your Downloads folder and you cloned Vencord in the current folder:</p>
+                        <div class="dl-code"><pre><code>unzip -o ~/Downloads/disc-tools-vencord-plugin.zip -d ~/Downloads/disc-tools-vencord-plugin &amp;&amp; mkdir -p Vencord/src/userplugins &amp;&amp; cp -r ~/Downloads/disc-tools-vencord-plugin/discTools Vencord/src/userplugins/</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p>You should now have <code>Vencord/src/userplugins/discTools/index.tsx</code>.</p>
+                    </li>
+                    <li>
+                        <p><strong>Build and inject</strong> into your Discord install:</p>
+                        <div class="dl-code"><pre><code>cd Vencord &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm build &amp;&amp; pnpm inject</code></pre><button class="dl-copy" type="button">Copy</button></div>
+                        <p><code>pnpm inject</code> opens the Vencord installer — patch your Discord install there. Vesktop users skip inject, see below.</p>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="dl-note">
+                <p><strong>Using Vesktop?</strong> Don't run <code>pnpm inject</code>. After <code>pnpm build</code>, open Vesktop Settings, scroll to <strong>Open Developer Settings</strong>, and under <strong>Vencord Location</strong> press <strong>Change</strong> and select the <code>dist</code> folder inside your Vencord folder. Then fully close and restart Vesktop. On Linux Flatpak, grant Vesktop access to that folder first, e.g. <code>flatpak override dev.vencord.Vesktop --filesystem="$HOME/Vencord"</code> (adjust the path to your clone).</p>
+            </div>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-finish">
+            <h2 id="dl-finish">Enable it &amp; add your key</h2>
+            <ol class="dl-steps">
+                <li>Fully restart Discord (or Vesktop).</li>
+                <li>Open <strong>Settings → Vencord → Plugins</strong> and enable <strong>DiscTools</strong>.</li>
+                <li>Open the plugin's settings and paste your <code>dt_…</code> API key. Leave the base URL as <code>https://disc-tools.de</code>.</li>
+                <li>Right-click any user, or open their profile and click <strong>⋯</strong> → <strong>Disc-Tools</strong> → Username History, Account Checker or User Lookup.</li>
+            </ol>
+            <p>No key yet? Create one at <a href="https://developers.disc-tools.de/">developers.disc-tools.de</a> — Premium required, shown once, IP allowlist left empty. No Premium yet? <a href="https://dash.disc-tools.de/premium">Get Premium</a> (€4.99, PayPal or card).</p>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-updating">
+            <h2 id="dl-updating">Updating</h2>
+            <p>The plugin checks for updates at most once a day and shows one notification in Discord when a new version is available (you can turn this off with <strong>Check for updates</strong> in the plugin settings). It can't update itself — Vencord userplugins are compiled in and can't be hot-swapped — so updating is one rebuild:</p>
+            <ol class="dl-steps">
+                <li>Download the new zip above (or <code>git pull</code> if you cloned the plugin repo).</li>
+                <li>Replace the <code>discTools</code> folder in <code>Vencord/src/userplugins/</code> with the new one.</li>
+                <li>Run <code>pnpm build</code> in the Vencord folder, then restart Discord. No re-inject needed, and your settings and API key survive.</li>
+            </ol>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-faq">
+            <h2 id="dl-faq">Frequently asked questions</h2>
+            <div class="dl-faq">
+                <details>
+                    <summary>What does the Disc-Tools Vencord plugin do?</summary>
+                    <p>It adds a <strong>Disc-Tools</strong> submenu to the right-click menu and the profile <strong>⋯</strong> menu in Discord. From there you can open a user's recorded <strong>username history</strong>, their <strong>account checker</strong> score and their <strong>user lookup</strong> details without leaving Discord. Safety flags and compromised-account warnings show at the top of every view.</p>
+                </details>
+                <details>
+                    <summary>Do I need Premium to use the plugin?</summary>
+                    <p>Yes. The plugin talks to disc-tools.de with your own Disc-Tools API key, and creating an API key requires <a href="https://dash.disc-tools.de/premium">Premium</a>. Username history is Premium-only; user lookup includes 3 free lookups, unlimited with Premium. Create your key at <a href="https://developers.disc-tools.de/">developers.disc-tools.de</a>.</p>
+                </details>
+                <details>
+                    <summary>Does the plugin work on mobile or in the browser?</summary>
+                    <p>No. It only works in the <strong>Discord desktop app or Vesktop</strong>, with Vencord built from source, because it needs the desktop client to make its API requests. The normal Vencord installer build can't load custom plugins, and mobile and browser Discord are not supported — use the tools on <a href="/tools/">disc-tools.de</a> there instead.</p>
+                </details>
+                <details>
+                    <summary>Is the plugin safe and open source?</summary>
+                    <p>The full source is public on <a href="https://github.com/Disc-Tools/vencord-plugin" target="_blank" rel="noopener">GitHub</a>, so you can read exactly what it does before installing. It runs on your PC inside your Discord client and only talks to disc-tools.de with your own API key, which is stored in your local Vencord settings. Client mods like Vencord are use at your own risk.</p>
+                </details>
+                <details>
+                    <summary>How do I install the plugin?</summary>
+                    <p>Download the zip at the top of this page, copy the <code>discTools</code> folder into <code>Vencord/src/userplugins/</code> in a Vencord source build, run <code>pnpm build</code>, restart Discord and enable <strong>DiscTools</strong> in Settings → Vencord → Plugins. The step-by-step commands for Windows, macOS and Linux are in the <a href="#dl-install">Install</a> section above.</p>
+                </details>
+            </div>
+        </section>
+
+        <section class="page-section" aria-labelledby="dl-troubleshooting">
+            <h2 id="dl-troubleshooting">Troubleshooting</h2>
+            <div class="dl-faq">
+                <details>
+                    <summary>pnpm install fails with EACCES / permission denied</summary>
+                    <p>Your Node.js folder isn't writable by your user. Don't use sudo — install pnpm for your user instead: <code>npm install -g --prefix ~/.local pnpm &amp;&amp; export PATH="$HOME/.local/bin:$PATH"</code> (macOS/Linux), then continue in the same terminal.</p>
+                </details>
+                <details>
+                    <summary>The plugin doesn't show up in the plugins tab</summary>
+                    <p>Check the folder level: it must be <code>Vencord/src/userplugins/discTools/index.tsx</code> — not <code>src/plugins</code>, and not nested one folder deeper. Then rebuild with <code>pnpm build</code> in the Vencord folder and fully restart Discord. Vesktop Flatpak users: make sure the Vencord Location path isn't a temporary <code>/run/1000/…</code> path (see the Vesktop note above).</p>
+                </details>
+                <details>
+                    <summary>“Invalid API key” (401)</summary>
+                    <p>The key in the plugin settings is wrong, revoked, or has an IP allowlist that doesn't include your current IP. Create a fresh key at <a href="https://developers.disc-tools.de/">developers.disc-tools.de</a>, leave the IP allowlist empty, and paste the full <code>dt_…</code> key.</p>
+                </details>
+                <details>
+                    <summary>“Premium required” (403)</summary>
+                    <p>Username history is Premium-only, and user lookup stops after the free lookups. The API key belongs to your Disc-Tools account, so Premium has to be active on that same account. <a href="https://dash.disc-tools.de/premium">Get Premium</a> if you don't have it yet.</p>
+                </details>
+                <details>
+                    <summary>It doesn't work in the browser or on mobile</summary>
+                    <p>That's expected — the plugin needs the Discord desktop app or Vesktop so it can make its API requests. Use the tools on <a href="/tools/">disc-tools.de</a> in the browser instead.</p>
+                </details>
+                <details>
+                    <summary>Build errors or “Cannot find package …”</summary>
+                    <p>Run <code>pnpm install --frozen-lockfile</code> again inside the Vencord folder (don't use npm or yarn for Vencord's dependencies), then <code>pnpm build</code>. Still stuck? Email <a href="mailto:support@disc-tools.de">support@disc-tools.de</a> or ask in our <a href="https://discord.gg/rtRs8rhj5u">Discord server</a> with the error message.</p>
+                </details>
+            </div>
+            <p>Client mods like Vencord are use at your own risk. Disc-Tools is not affiliated with Discord Inc. or Vencord.</p>
+        </section>
+    </main>
+
+    <footer class="ufooter" style="--u-accent:#8c96ff"><div class="ufooter-inner"><div class="ufooter-brand"><a class="ufooter-logo" href="https://disc-tools.de/"><img src="/static/assets/img/logo.svg?v=20261116-live1" width="28" height="28" alt="">Disc-Tools</a><ul class="ufooter-socials"><li><a href="https://discord.gg/rtRs8rhj5u" aria-label="Discord" title="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg></a></li><li><a href="https://www.twitch.tv/disc_tools" aria-label="Twitch" title="Twitch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg></a></li><li><a href="https://www.youtube.com/@disctoolsapp" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a></li><li><a href="https://github.com/Disc-Tools/disc-tools.de" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></li><li><a href="https://www.instagram.com/disc.tools" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg></a></li><li><a href="https://www.tiktok.com/@disc.tools" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a></li><li><a href="https://x.com/disc_tools" aria-label="X" title="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></a></li></ul><p class="ufooter-note">Not affiliated with Discord Inc.</p></div><nav class="ufooter-col" aria-label="Product"><h2>Product</h2><a href="https://disc-tools.de/tools/">Tool directory</a><a href="https://disc-tools.de/premium/">Premium</a><a href="https://dash.disc-tools.de/">Dashboard</a><a href="https://disc-tools.de/learn/">Discord guides</a><a href="https://disc-tools.de/about/">About Disc-Tools</a></nav><nav class="ufooter-col" aria-label="Community"><h2>Community</h2><a href="https://discord.gg/rtRs8rhj5u">Support server</a><a href="https://disc-tools.de/partners/">Partner Program</a><a href="https://disc-tools.de/about/">About Disc-Tools</a><a href="https://disc-tools.de/learn/">Discord guides</a><a href="https://disc-tools.de/donate/">Support Disc-Tools</a></nav><nav class="ufooter-col" aria-label="Other Services"><h2>Other Services</h2><a href="https://dash.disc-tools.de/">Dashboard</a><a href="https://developers.disc-tools.de/">Developers</a><a href="https://docs.disc-tools.de/">Documentation</a><a href="https://status.disc-tools.de/">Status</a><a href="https://hosting.disc-tools.de/">Hosting</a><a href="https://ads.disc-tools.de/">Ads</a></nav><nav class="ufooter-col" aria-label="Legal"><h2>Legal</h2><a href="https://disc-tools.de/legal/imprint/">Imprint</a><a href="https://disc-tools.de/legal/privacy-policy/">Privacy Policy</a><a href="https://disc-tools.de/legal/terms-of-service/">Terms of Service</a><button class="ufooter-cookie" id="show-cookie-notice" type="button" aria-label="Cookie settings" title="Cookie settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM19.6 2.2a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8ZM8.6 8.2a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM14.8 12.4a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7ZM9.4 14.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM15.6 17.2a1.05 1.05 0 1 0 0 2.1 1.05 1.05 0 0 0 0-2.1Z"/></svg></button></nav></div><div class="footer-wordmark" aria-hidden="true"><span>Disc-Tools</span></div></footer>
+    <aside class="cookie-notice ad-consent-notice" id="cookie-notice" aria-labelledby="cookie-title" hidden>
+        <h2 id="cookie-title"><i class="fa-solid fa-cookie-bite" aria-hidden="true"></i> Cookies &amp; storage</h2>
+        <p>Disc-Tools uses essential storage for site features. You can also allow analytics with Umami and advertising with Google AdSense.</p>
+        <div class="cookie-actions ad-consent-actions">
+            <button class="button button-primary" type="button" data-ad-consent="allow">Accept all</button>
+            <button class="button button-outline" type="button" data-ad-consent="deny">Only essentials</button>
+            <button class="button button-outline" id="select-ad-consent" type="button" aria-expanded="false" aria-controls="ad-consent-options">Select <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+        </div>
+        <div class="ad-consent-options" id="ad-consent-options" hidden>
+            <div class="ad-consent-option">
+                <div>
+                    <label for="essential-storage">Essential</label>
+                    <p id="essential-storage-description">Required for login and core features.</p>
+                </div>
+                <input class="ad-consent-switch" id="essential-storage" type="checkbox" role="switch" aria-describedby="essential-storage-description" checked disabled>
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-advertising">Google AdSense advertising</label>
+                <input class="ad-consent-switch" id="allow-advertising" type="checkbox" role="switch">
+            </div>
+            <div class="ad-consent-option">
+                <label for="allow-analytics">Umami analytics</label>
+                <input class="ad-consent-switch" id="allow-analytics" type="checkbox" role="switch">
+            </div>
+            <button class="button button-primary" id="save-ad-consent" type="button">Save selection</button>
+        </div>
+        <a class="ad-consent-policy" href="/legal/privacy-policy/">Privacy Policy</a>
+    </aside>
+<script src="/static/js/snow.js?v=20261224-snow1" defer></script>
+</body>
+</html>

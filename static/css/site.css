@@ -631,3 +631,28 @@ small,.small{font-size:max(12px,.75rem)}
 #show-cookie-notice svg { display: block; }
 @media (max-width: 640px) { #show-cookie-notice { width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { #show-cookie-notice { transition: none; } #show-cookie-notice:hover { transform: none; } }
+
+/* Unified footer 2026-12-24 */
+footer.ufooter{overflow:hidden;padding:56px 0 0;margin-top:auto;border-top:1px solid rgba(255,255,255,.08);background:transparent;color:#a6b0c5;font-family:Onest,system-ui,sans-serif}
+footer.ufooter .ufooter-inner{width:min(1240px,calc(100% - 48px));margin:0 auto;display:grid;grid-template-columns:2.1fr 1fr 1.15fr 1.15fr 1fr;gap:40px 32px;align-items:start;text-align:left}
+footer.ufooter .ufooter-brand a.ufooter-logo{display:inline-flex;align-items:center;gap:10px;color:#fff;font-family:"Space Grotesk",system-ui,sans-serif;font-size:20px;font-weight:700;text-decoration:none}
+footer.ufooter .ufooter-brand a.ufooter-logo img{width:28px;height:28px;display:block}
+footer.ufooter .ufooter-socials{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:20px 0 16px;padding:0;list-style:none}
+footer.ufooter .ufooter-socials a{display:inline-flex;align-items:center;justify-content:center;width:auto;height:auto;border:0;background:none;border-radius:0;padding:0;color:#c6cddc;text-decoration:none;transition:color .15s}
+footer.ufooter .ufooter-socials a:hover{color:var(--u-accent,#8c96ff)}
+footer.ufooter .ufooter-socials svg{width:20px;height:20px;fill:currentColor;display:block}
+footer.ufooter .ufooter-note{margin:0 0 6px;font-size:13px;line-height:1.5;color:#8d97ab}
+footer.ufooter nav.ufooter-col{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+footer.ufooter nav.ufooter-col h2{margin:2px 0 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;font-family:Onest,system-ui,sans-serif}
+footer.ufooter nav.ufooter-col a{color:#a6b0c5;font-size:14px;line-height:1.4;text-decoration:none}
+footer.ufooter nav.ufooter-col a:hover{color:var(--u-accent,#8c96ff)}
+footer.ufooter .ufooter-cookie{background:none;border:0;padding:0;color:#a6b0c5;cursor:pointer;display:inline-flex}
+footer.ufooter .ufooter-cookie:hover{color:var(--u-accent,#8c96ff)}
+@media(max-width:1000px){footer.ufooter .ufooter-inner{grid-template-columns:1fr 1fr 1fr}footer.ufooter .ufooter-brand{grid-column:1/-1}}
+@media(max-width:600px){footer.ufooter{padding-top:40px}footer.ufooter .ufooter-inner{grid-template-columns:1fr 1fr;width:calc(100% - 40px)}}
+
+/* Footer wordmark gap: tighter, uniform on all sites 2026-12-24 */
+footer.ufooter .footer-wordmark{margin-top:calc(clamp(-72px,-4.5vw,-28px) - clamp(20px,5.6vw,102px) - clamp(12px,2.5vw,40px));padding-top:0}
+
+/* Footer wordmark gap v2: tighter, uniform on all sites 2026-12-24 */
+footer.ufooter .footer-wordmark{margin-top:calc(clamp(64px,17.5vw,320px) * -0.46 + 8px);padding-top:0}

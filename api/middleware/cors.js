@@ -1,6 +1,6 @@
 const cors = require('cors');
 
-const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 'https://www.disc-tools.de', 'https://dash.disc-tools.de', 'https://partner.disc-tools.de', 'https://developers.disc-tools.de'];
+const allowedOrigins = ["https://admin.disc-tools.de", 'https://disc-tools.de', 'https://www.disc-tools.de', 'https://dash.disc-tools.de', 'https://partner.disc-tools.de', 'https://developers.disc-tools.de', 'https://advertising.disc-tools.de', 'https://ads.disc-tools.de', 'https://jobs.disc-tools.de', 'https://docs.disc-tools.de'];
 
 const corsOptions = {
     origin: (origin, callback) => {

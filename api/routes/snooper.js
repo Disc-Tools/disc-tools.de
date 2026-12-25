@@ -71,6 +71,15 @@ function getFingerprint(req) {
     return crypto.createHash('sha256').update(parts).digest('hex');
 }
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 const PAGE = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -187,18 +196,19 @@ router.get('/snoop', async (req, res) => {
         console.error('[SNOOPER] DB insert failed:', e.message);
     }
 
+    // Function replacers: escaped values, and no $-pattern substitution from user input
     let html = PAGE
-        .replace(/{{IP}}/g, data.ip)
-        .replace(/{{COUNTRY}}/g, data.country)
-        .replace(/{{CITY}}/g, data.city)
-        .replace(/{{ASN}}/g, data.asn)
-        .replace(/{{BROWSER}}/g, parsed.browser)
-        .replace(/{{OS}}/g, parsed.os)
-        .replace(/{{DEVICE}}/g, parsed.device)
-        .replace(/{{CF_RAY}}/g, data.cf_ray)
-        .replace(/{{BOT_SCORE}}/g, data.bot_score)
-        .replace(/{{FINGERPRINT}}/g, fingerprint.substring(0, 32) + '...')
-        .replace(/{{ID}}/g, logId);
+        .replace(/{{IP}}/g, () => escapeHtml(data.ip))
+        .replace(/{{COUNTRY}}/g, () => escapeHtml(data.country))
+        .replace(/{{CITY}}/g, () => escapeHtml(data.city))
+        .replace(/{{ASN}}/g, () => escapeHtml(data.asn))
+        .replace(/{{BROWSER}}/g, () => escapeHtml(parsed.browser))
+        .replace(/{{OS}}/g, () => escapeHtml(parsed.os))
+        .replace(/{{DEVICE}}/g, () => escapeHtml(parsed.device))
+        .replace(/{{CF_RAY}}/g, () => escapeHtml(data.cf_ray))
+        .replace(/{{BOT_SCORE}}/g, () => escapeHtml(data.bot_score))
+        .replace(/{{FINGERPRINT}}/g, () => escapeHtml(fingerprint.substring(0, 32) + '...'))
+        .replace(/{{ID}}/g, () => escapeHtml(logId));
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);

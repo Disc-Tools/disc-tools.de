@@ -6,8 +6,8 @@ const auth = require('../middleware/auth');
 const { optionalAuth } = require('../middleware/auth');
 const { getClientIp } = require('../utils/clientIp');
 
-// Contest ends 2026-12-26 23:59:59 Europe/Berlin (CET, UTC+1).
-const CONTEST_END_MS = Date.UTC(2026, 11, 26, 22, 59, 59);
+// Contest ended early 2026-12-25 (Antonio ended it; originally 2026-12-26 23:59 Berlin).
+const CONTEST_END_MS = Date.UTC(2026, 12-1, 25, 12, 47, 7);
 const TOKEN_TTL_MS = 30 * 60 * 1000; // endless runs + pause-on-blur headroom
 const MAX_DURATION_MS = 30 * 60 * 1000;
 
@@ -222,7 +222,7 @@ router.get('/christmas/leaderboard', optionalAuth, async (req, res) => {
         await ensureTables();
         const state = contestState();
         const { rows } = await db.query(
-            `SELECT user_id, username, avatar, discriminator, best_score
+            `SELECT user_id, username, avatar, discriminator, best_score, EXISTS(SELECT 1 FROM premium_users pu WHERE pu.user_id = christmas_scores.user_id AND pu.active = true AND pu.expires_at IS NULL) AS lifetime
                FROM christmas_scores WHERE best_score > 0
               ORDER BY best_score DESC, best_at ASC LIMIT 25`);
         const leaderboard = rows.map((row, i) => ({
@@ -231,8 +231,9 @@ router.get('/christmas/leaderboard', optionalAuth, async (req, res) => {
             username: row.username,
             avatarUrl: avatarUrl(String(row.user_id), row.avatar, row.discriminator),
             bestScore: row.best_score,
-            winner: state.ended && i < 3
+            lifetime: Boolean(row.lifetime), eligible: !row.lifetime, winner: false
         }));
+        if (state.ended) { let w=0; for (const r of leaderboard) { if (r.eligible && w<3) { r.winner=true; w++; } } }
         let me = null;
         if (req.user) {
             const userId = String(req.user.id);

@@ -93,7 +93,7 @@
                 img.src = /^https:\/\/cdn\.discordapp\.com\//.test(row.avatarUrl) ? row.avatarUrl : '/static/assets/img/logo.svg';
                 const name = document.createElement('span'); name.className = 'xmas-name'; name.textContent = row.username;
                 const sc = document.createElement('span'); sc.className = 'xmas-score'; sc.textContent = row.bestScore;
-                li.append(rank, img, name);
+                li.append(rank, img, name); if (row.lifetime) { li.classList.add('xmas-ineligible'); li.style.opacity='0.45'; li.style.filter='grayscale(1)'; const tag=document.createElement('span'); tag.className='xmas-winner-tag'; tag.textContent='Staff'; li.append(tag); }
                 if (row.winner) { const tag = document.createElement('span'); tag.className = 'xmas-winner-tag'; tag.textContent = 'Winner'; li.append(tag); }
                 li.append(sc);
                 boardEl.append(li);
@@ -102,6 +102,9 @@
                 meEl.textContent = me.bestScore != null
                     ? `Your best: ${me.bestScore} · Rank #${me.rank} · ${me.runs} ranked run${me.runs === 1 ? '' : 's'}`
                     : 'Logged in — your ranked scores will appear here.';
+                loginBtn.hidden = true;
+            } else if (contestEnded) {
+                meEl.textContent = 'The contest has ended — the leaderboard above is final.';
                 loginBtn.hidden = true;
             } else {
                 meEl.textContent = 'Log in with Discord to save scores and enter the contest.';
@@ -225,7 +228,7 @@
     function updateCountdown() {
         if (!endsAt) return;
         const diff = new Date(endsAt).getTime() - Date.now();
-        if (diff <= 0) { countdownEl.textContent = 'Contest ended 26 Dec 2026, 23:59 (Berlin).'; return; }
+        if (diff <= 0) { countdownEl.textContent = 'Contest ended 25 Dec 2026 (Berlin).'; return; }
         const d = Math.floor(diff / 86400000), h = Math.floor(diff % 86400000 / 3600000), m = Math.floor(diff % 3600000 / 60000);
         countdownEl.textContent = `Ends in ${d}d ${h}h ${m}m · 26 Dec 2026, 23:59 (Berlin)`;
     }
@@ -319,10 +322,10 @@
     }
 
     function draw(dt) {
-        ctx.fillStyle = '#17181c'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#0a0d13'; ctx.fillRect(0, 0, W, H);
         // ground snow
-        ctx.fillStyle = '#23262d'; ctx.fillRect(0, H - 26, W, 26);
-        ctx.fillStyle = '#2e333d';
+        ctx.fillStyle = '#12161f'; ctx.fillRect(0, H - 26, W, 26);
+        ctx.fillStyle = '#1a2130';
         for (let x = 0; x < W; x += 90) { ctx.beginPath(); ctx.ellipse(x + 40, H - 24, 58, 12, 0, Math.PI, Math.PI * 2); ctx.fill(); }
         // falling snow
         ctx.fillStyle = 'rgba(238,243,248,.75)';
